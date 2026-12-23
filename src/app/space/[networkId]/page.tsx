@@ -1,3 +1,4 @@
+import { JsonLd } from "@/components/JsonLd";
 import { Observatory } from "@/components/Observatory";
 import { fieldNotes } from "@/constants/faq";
 import {
@@ -9,19 +10,15 @@ import {
   networkTitle,
   url,
 } from "@/constants/metadata";
+import { publicNetworks } from "@/constants/networks";
 import type { NetworkIdParam } from "@/types/app";
 import { getNetworkSnapshot } from "@/utils/snapshot";
-import { networks } from "@autonomys/auto-utils";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 // Re-render the prerendered HTML periodically so the server-side snapshot of
 // network readings stays reasonably fresh for crawlers.
 export const revalidate = 300;
-
-const publicNetworks = networks
-  .filter((network) => network.isLocalhost === undefined)
-  .map(({ id, name }) => ({ id, name }));
 
 export const generateMetadata = async ({
   params,
@@ -43,6 +40,8 @@ export const generateMetadata = async ({
   return {
     title,
     description,
+    // A deprecated network has no reading to offer someone arriving from search.
+    ...(network.deprecated ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       ...metadataConstants.openGraph,
       title,
@@ -84,16 +83,15 @@ export default async function Home({
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
-        }}
-      />
+      <JsonLd data={jsonLd} />
       <Observatory
         key={networkId}
         networkId={networkId}
-        networks={publicNetworks}
+        networks={publicNetworks.map(({ id, name, deprecated }) => ({
+          id,
+          name,
+          deprecated,
+        }))}
         initialData={snapshot}
       />
     </>
