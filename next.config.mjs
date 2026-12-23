@@ -29,6 +29,12 @@ const nextConfig = {
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
         ],
       },
+      {
+        // Crawlable so assistants can fetch readings, but raw JSON should not
+        // compete with the pages in search results.
+        source: "/api/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+      },
     ];
   },
   experimental: {

@@ -1,56 +1,69 @@
-import { fieldNotes, farmingDocsUrl } from "@/constants/faq";
 import { githubUrl, networkLabel, url } from "@/constants/metadata";
-import { networks } from "@autonomys/auto-utils";
+import { activeNetworks } from "@/constants/networks";
+import { pages } from "@/constants/pages";
 
-// llms.txt (https://llmstxt.org): a Markdown summary for AI assistants,
-// generated from the same network list as the sitemap so it never drifts.
+// llms.txt (https://llmstxt.org): a Markdown map of the site for AI assistants,
+// generated from the same lists as the sitemap so it never drifts.
 export const dynamic = "force-static";
 
+const pageList = (filter: (path: string) => boolean) =>
+  pages
+    .filter(({ path }) => filter(path))
+    .map(
+      ({ path, heading, description }) =>
+        `- [${heading}](${url}${path}): ${description}`,
+    )
+    .join("\n");
+
 export function GET() {
-  const publicNetworks = networks.filter((n) => n.isLocalhost === undefined);
-  const pages = publicNetworks
+  const networkPages = activeNetworks
     .map(
       (n) =>
-        `- [Autonomys ${networkLabel(n)}](${url}/space/${n.id}): space pledged, blockchain size and block height for ${n.name}, with a 3D view and storage calculator`,
+        `- [Autonomys ${networkLabel(n)}](${url}/space/${n.id}): latest space pledged, chain size and block height, with a 3D view and storage calculator`,
     )
     .join("\n");
-  const api = publicNetworks
+  const api = activeNetworks
     .map(
       (n) =>
-        `- [${networkLabel(n)} readings (JSON)](${url}/api/data/${n.id}): latest reading for ${n.name}`,
+        `- [${networkLabel(n)} reading (JSON)](${url}/api/data/${n.id}): latest reading`,
     )
     .join("\n");
-  const faq = fieldNotes(64)
-    .map(({ question, answer }) => `### ${question}\n\n${answer}`)
-    .join("\n\n");
+  const isGuide = (path: string) => path.startsWith("/learn/");
 
   const body = `# AI3 Info
 
-> AI3 Info (${url}) is a free, open-source explorer for the Autonomys Network (AI3). It shows live network readings (total space pledged by farmers, blockchain size and block height) for Autonomys Mainnet and its public testnets, in an interactive 3D observatory with a calculator that compares your own storage with the network.
+> AI3 Info (${url}) is a free, open-source explorer for the Autonomys Network, whose token is AI3. It shows space pledged by farmers, archived chain size and block height for Autonomys Mainnet and the Chronos testnet, publishes a weekly mainnet history, and explains what the numbers mean.
 
-- Readings are refreshed every 30 seconds in the browser; the API may serve a cached reading, flagged with \`"cached": true\` and an \`updatedAt\` ISO timestamp.
-- Storage values use decimal units (1 TB = 1,000 GB). The calculator compares capacity only; it is not a farming reward estimate.
-- Built by Marc-Aurèle Besner.
+- Space pledged is an estimate derived from the on-chain solution range. It changes once per era (2,016 blocks, about 3.4 hours).
+- Chain size counts archived segments and includes recovery data. The original history is half of it.
+- Storage values use decimal units (1 TB = 1,000 GB).
+- Quote a reading with its date. The JSON API returns \`updatedAt\` and flags stored readings with \`"cached": true\`.
+- Built by Marc-Aurèle Besner. The official project site is https://autonomys.xyz.
 
-## Network pages
+## Network readings
 
-${pages}
+${networkPages}
+${pageList((path) => path === "/networks" || path === "/history")}
 
-## Data API
+## Guides
 
-Each endpoint returns JSON: \`blockHeight\`, \`spacePledged\` and \`blockchainSize\` (human-readable), \`spacePledgedBytes\` and \`blockchainSizeBytes\` (exact byte counts as strings), \`updatedAt\` and \`cached\`.
+${pageList(isGuide)}
+${pageList((path) => path === "/glossary")}
 
+## Tools and data
+
+${pageList((path) => ["/calculator", "/developers"].includes(path))}
 ${api}
-
-## FAQ
-
-${faq}
+- [Weekly mainnet history (CSV)](${url}/data/mainnet-history.csv): date, block, space pledged and chain size in bytes
+- [Weekly mainnet history (JSON)](${url}/data/mainnet-history.json): the same data as JSON
+- [OpenAPI description](${url}/openapi.json): machine-readable API reference
 
 ## Optional
 
-- [Autonomys Network](https://autonomys.xyz): official project site
-- [Autonomys documentation](${farmingDocsUrl}): farming and network documentation
+- [All guides in one file](${url}/llms-full.txt): full text of the guides and glossary in Markdown
+- [About AI3 Info](${url}/about): data sources, method and limits
 - [Source code](${githubUrl}): AI3 Info on GitHub
+- [Autonomys documentation](https://docs.autonomys.xyz): official farming and network documentation
 `;
 
   return new Response(body, {
