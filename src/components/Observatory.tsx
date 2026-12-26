@@ -1,15 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { FiArrowRight, FiArrowUpRight } from "react-icons/fi";
 import { type FieldNote as Note, fieldNotes } from "@/constants/faq";
 import { planCubes } from "@/scene/cubes";
-import { type ChapterId, chapters } from "@/scene/descent";
+import type { Week } from "@/scene/crown";
+import { type ChapterId, chaptersFor } from "@/scene/descent";
 import type { StageSettings } from "@/scene/stage";
 import {
+  changeLine,
   jarLine,
   markLine,
+  milestoneLine,
   placeLine,
   planetLine,
   timesOver,
@@ -30,6 +40,7 @@ import { BlockSparkline } from "./BlockSparkline";
 import { ContributionInput } from "./ContributionInput";
 import { FieldNote } from "./FieldNote";
 import { Footer } from "./Footer";
+import { HistoryChapter } from "./HistoryChapter";
 import { ModelControls } from "./ModelControls";
 import { NetworkBar } from "./NetworkBar";
 import { SceneLoader } from "./SceneLoader";
@@ -40,6 +51,8 @@ type Props = {
   networks: { id: string; name: string; deprecated: boolean }[];
   /** Last stored reading, rendered on the server so crawlers see real numbers. */
   initialData?: ApiData | null;
+  /** Weekly samples, for networks that have them. */
+  weeks?: Week[];
 };
 
 const metrics = {
@@ -78,7 +91,7 @@ function Reading({ value, pending }: { value?: string; pending: boolean }) {
   );
 }
 
-export function Observatory({ networkId, networks, initialData }: Props) {
+export function Observatory({ networkId, networks, initialData, weeks }: Props) {
   const film = useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
   const [demo, setDemo] = useState(false);
@@ -141,7 +154,11 @@ export function Observatory({ networkId, networks, initialData }: Props) {
 
   const [closeUp, setCloseUp] = useState(false);
   const leaveCloseUp = useCallback(() => setCloseUp(false), []);
+  const chapters = useMemo(() => chaptersFor(!!weeks), [weeks]);
+  const latestWeek = weeks?.[weeks.length - 1];
   const { chapter, stage, attach } = useDescent(film, {
+    chapters,
+    weeks: weeks?.length ?? 0,
     reducedMotion,
     findIn: closeUp ? withYours : null,
     onLeaveCloseUp: leaveCloseUp,
@@ -237,6 +254,7 @@ export function Observatory({ networkId, networks, initialData }: Props) {
           <div className="notice sample-notice">
             You’re in the playground. These are illustrative sample values,
             shared across all networks.
+            {weeks && " Only the weekly history is real."}
           </div>
         )}
       </NetworkBar>
@@ -247,6 +265,7 @@ export function Observatory({ networkId, networks, initialData }: Props) {
           </p>
           <SceneLoader
             settings={settings}
+            weeks={weeks}
             onSelect={selectCell}
             onStage={attach}
           />
@@ -304,9 +323,15 @@ export function Observatory({ networkId, networks, initialData }: Props) {
             {network && <p className="lead in-3d">{markLine(network)}</p>}
             <p>
               Disk space committed by farmers to help secure the network.
+              {!demo &&
+                latestWeek &&
+                pledged !== null &&
+                ` ${changeLine(pledged, latestWeek)}`}
             </p>
             {notes("space", whatIsPledged, whyPledge)}
           </Chapter>
+
+          {weeks && <HistoryChapter weeks={weeks} capacity={capacity} />}
 
           <Chapter id="chain" side="right">
             <p className="chapter-name">{metrics.chain}</p>
@@ -337,7 +362,9 @@ export function Observatory({ networkId, networks, initialData }: Props) {
               </p>
             )}
             <p>
-              A higher reading means the chain has advanced.{" "}
+              {reading
+                ? milestoneLine(reading.height)
+                : "A higher reading means the chain has advanced."}{" "}
               <Link href="/learn/block-time" className="inline-link">
                 How block time works
               </Link>
@@ -454,7 +481,11 @@ export function Observatory({ networkId, networks, initialData }: Props) {
             </div>
           </section>
         </div>
-        <nav className="rail" aria-label="Chapters">
+        <nav
+          className="rail"
+          aria-label="Chapters"
+          style={{ "--stops": chapters.length } as CSSProperties}
+        >
           <ol>
             {chapters.map(({ id, label }) => (
               <li key={id}>

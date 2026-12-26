@@ -12,6 +12,7 @@ import {
 } from "@/constants/metadata";
 import { publicNetworks } from "@/constants/networks";
 import type { NetworkIdParam } from "@/types/app";
+import { mainnetHistory } from "@/utils/reading";
 import { getNetworkSnapshot } from "@/utils/snapshot";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -68,6 +69,12 @@ export async function generateStaticParams() {
   return publicNetworks.map((n) => ({ networkId: n.id }));
 }
 
+const weeks = mainnetHistory.map((sample) => ({
+  date: sample.date,
+  pledgedBytes: Number(sample.spacePledgedBytes),
+  chainBytes: Number(sample.blockchainSizeBytes),
+}));
+
 export default async function Home({
   params,
 }: {
@@ -93,6 +100,7 @@ export default async function Home({
           deprecated: network.deprecated,
         }))}
         initialData={snapshot}
+        weeks={networkId === "mainnet" ? weeks : undefined}
       />
     </>
   );

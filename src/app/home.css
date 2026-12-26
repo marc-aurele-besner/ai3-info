@@ -4,6 +4,7 @@
    script in useDescent.ts sets three numbers as you scroll:
      --solid  how solid a chapter's text is, 0 to 1
      --shift  how far that text has drifted, -1 to 1
+     --read   how much of a pinned chapter has been scrolled, 0 to 1
      --away   how far the page has left the first screen, 0 to 1
    Without JavaScript they keep their defaults and all text stays readable. */
 
@@ -310,6 +311,10 @@
   inset: 0;
   opacity: var(--solid, 1);
 }
+/* Soft ends, so the shade never shows an edge while a chapter scrolls in. */
+.chapter:is(.left, .right) .chapter-pin::before {
+  mask-image: linear-gradient(#0000, #000 22%, #000 78%, #0000);
+}
 .chapter.left .chapter-pin::before {
   background: linear-gradient(
     to right,
@@ -598,6 +603,117 @@
   color: var(--muted);
 }
 
+/* Week by week */
+.chapter.history {
+  height: calc(var(--vh) * 4.4);
+}
+:is(.history, .free) .chapter-pin {
+  padding-top: calc(var(--bar) + var(--notices) + 16px);
+}
+.history .chapter-pin {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+}
+.history .chapter-pin::before {
+  background: linear-gradient(
+    #00040dd9,
+    #0000 30%,
+    #0000 60%,
+    #00040de6 78%,
+    #00040d
+  );
+}
+.history-top,
+.history-dock {
+  position: relative;
+  margin-right: 60px;
+  opacity: var(--solid, 1);
+}
+.history-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 60px;
+  transform: translateY(calc(var(--shift, 0) * 60px));
+}
+.film .history-top h2 {
+  font-size: clamp(30px, 3vw, 44px);
+  white-space: nowrap;
+}
+/* The introduction makes room for the tallest weeks once they rise. */
+.history-top > div {
+  max-width: 520px;
+  opacity: calc(1 - (var(--read, 0) - 0.05) * 14);
+}
+.history-top > div:focus-within {
+  opacity: 1;
+}
+.history-dock dl {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1fr 1fr;
+  gap: 8px 32px;
+  margin: 0;
+}
+.history-dock dt {
+  font-size: 15px;
+}
+.history-dock dd {
+  margin: 0;
+  color: var(--strong);
+  font-size: clamp(22px, 2.5vw, 38px);
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.history-dock dd.yours {
+  color: var(--you);
+}
+/* The slider's thumb is a line across the chart, inset by half its width. */
+.week-scrubber {
+  position: relative;
+  height: 72px;
+  margin: 10px -12px 0;
+}
+.week-scrubber svg {
+  position: absolute;
+  inset: 0 12px;
+  width: calc(100% - 24px);
+  height: 100%;
+  fill: #5067a8;
+  opacity: 0.5;
+}
+.week-scrubber .reached {
+  fill: var(--accent);
+  opacity: 1;
+  clip-path: inset(0 calc((1 - var(--at)) * 100%) 0 0);
+}
+.film .week-scrubber input {
+  appearance: none;
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: none;
+  touch-action: pan-y;
+}
+.week-scrubber input::-webkit-slider-thumb {
+  appearance: none;
+  width: 24px;
+  height: 72px;
+  background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat;
+}
+.week-scrubber input::-moz-range-thumb {
+  width: 24px;
+  height: 72px;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat;
+}
+
 /* Explore freely */
 .chapter.free {
   height: calc(var(--vh) * 1.15);
@@ -708,7 +824,7 @@
 }
 .rail ol {
   position: sticky;
-  top: calc(var(--vh) / 2 - 154px);
+  top: calc(var(--vh) / 2 - var(--stops, 7) * 22px);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -953,12 +1069,54 @@
   .hero-actions .text-button {
     justify-content: center;
   }
+  /* The weeks need a pinned view, so this chapter keeps its panel small. */
+  .chapter.history {
+    height: calc(var(--vh) * 3.6);
+  }
+  .history .chapter-pin {
+    position: sticky;
+    height: var(--vh);
+    min-height: 0;
+    align-items: stretch;
+    padding: calc(var(--bar) + var(--notices) + 8px) 16px 20px;
+  }
+  .history-top {
+    flex-direction: column;
+    margin: 0;
+  }
+  .film .history-top h2 {
+    max-width: none;
+    font-size: 27px;
+  }
+  .history-top p {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .history-dock {
+    margin: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: #050916e8;
+  }
+  .history-dock dl {
+    grid-template-columns: 1fr 1fr;
+  }
+  .history-dock dt {
+    font-size: 13px;
+  }
+  .history-dock dd {
+    font-size: 20px;
+  }
+  .week-scrubber {
+    height: 56px;
+  }
   .free .chapter-pin {
     min-height: var(--vh);
     justify-content: space-between;
     align-items: stretch;
     gap: calc(var(--vh) * 0.42);
-    padding: calc(var(--bar) + 20px) 16px 32px;
+    padding: calc(var(--bar) + var(--notices) + 20px) 16px 32px;
   }
   .model-dock {
     margin: 0;

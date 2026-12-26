@@ -6,13 +6,31 @@ import {
   MAX_CUBES,
   planCubes,
 } from "../src/scene/cubes";
+import { crownPlaces, planCrown, type Week } from "../src/scene/crown";
 import {
   type ChapterBox,
-  chapters,
+  chaptersFor,
   descend,
+  insideAt,
+  weekAt,
   wheelZoom,
 } from "../src/scene/descent";
-import { jarLine, markLine, placeLine, timesOver } from "../src/scene/story";
+import {
+  changeLine,
+  crownSummary,
+  jarLine,
+  markLine,
+  milestoneLine,
+  placeLine,
+  timesOver,
+} from "../src/scene/story";
+import samples from "../src/data/mainnet-history.json";
+
+const weeks: Week[] = samples.map((sample) => ({
+  date: sample.date,
+  pledgedBytes: Number(sample.spacePledgedBytes),
+  chainBytes: Number(sample.blockchainSizeBytes),
+}));
 
 const reading = {
   blockHeight: 10_994_408,
@@ -78,10 +96,62 @@ test("the text describes what the model shows", () => {
   expect(timesOver(1e12, 2e12)).toContain("1 TB against 2 TB");
 });
 
-test("the camera path is continuous and visits every chapter in order", () => {
+test("the weekly history becomes columns that fit the view", () => {
+  const crown = planCrown(weeks)!;
+  expect(crown.unit).toBe(5e15);
+  expect(crown.columns).toHaveLength(weeks.length);
+  expect(Math.min(...crown.columns)).toBeGreaterThanOrEqual(1);
+  expect(weeks[crown.peak].date).toBe("2025-02-10");
+  expect(crown.columns[crown.peak]).toBe(Math.max(...crown.columns));
+  const places = crownPlaces(crown);
+  expect(places.length).toBeLessThanOrEqual(MAX_CUBES);
+  expect(places.length).toBe(crown.columns.reduce((sum, n) => sum + n, 0));
+  expect(new Set(places.map((place) => place.map((n) => n.toFixed(3)).join())).size).toBe(
+    places.length,
+  );
+  expect(planCrown([])).toBeNull();
+  // Any scale still fits, from a small testnet to a far larger network.
+  for (const scale of [1e-6, 1e-3, 40]) {
+    const { columns } = planCrown(
+      weeks.map((week) => ({ ...week, pledgedBytes: week.pledgedBytes * scale })),
+    )!;
+    expect(columns.reduce((sum, n) => sum + n, 0)).toBeLessThanOrEqual(MAX_CUBES);
+  }
+  for (const week of [0, 1, 54, weeks.length - 1])
+    expect(weekAt(insideAt(week, weeks.length), weeks.length)).toBeCloseTo(week);
+  expect(weekAt(0, weeks.length)).toBe(0);
+  expect(weekAt(1, weeks.length)).toBe(weeks.length - 1);
+});
+
+test("comparisons with the past and the next milestone read as facts", () => {
+  const week = { date: "2026-12-21", pledgedBytes: 6e15, chainBytes: 4e11 };
+  expect(changeLine(3e15, week)).toBe("Down 50% from 6 PB on 21 December 2026.");
+  expect(changeLine(6.6e15, week)).toBe("Up 10% from 6 PB on 21 December 2026.");
+  expect(changeLine(6.001e15, week)).toContain("Level with 6 PB");
+  expect(milestoneLine(10_994_408)).toBe(
+    "At 6 seconds a block, block 11,000,000 is about 9.3 hours away.",
+  );
+  expect(milestoneLine(11_000_000)).toContain("block 12,000,000");
+  expect(crownSummary(weeks)).toContain(
+    "peaked at 630.49 PB in the week of 10 February 2025",
+  );
+  expect(crownSummary([{ ...week, pledgedBytes: 1e15 }, week])).toContain(
+    "never pledged more",
+  );
+});
+
+for (const hasHistory of [true, false])
+test(`the camera path is continuous ${hasHistory ? "with" : "without"} a weekly history`, () => {
   const vh = 800;
+  const chapters = chaptersFor(hasHistory);
   const heights = chapters.map(({ id }) =>
-    id === "arrive" ? 1360 : id === "explore" ? 920 : 1840,
+    id === "arrive"
+      ? 1360
+      : id === "explore"
+        ? 920
+        : id === "history"
+          ? 3520
+          : 1840,
   );
   const length = heights.reduce((sum, height) => sum + height, 0);
   const at = (scroll: number, reducedMotion = false) => {
@@ -91,7 +161,14 @@ test("the camera path is continuous and visits every chapter in order", () => {
       top += height;
       return box;
     });
-    return descend({ boxes, viewportHeight: vh, narrow: false, reducedMotion });
+    return descend({
+      chapters,
+      boxes,
+      weeks: hasHistory ? weeks.length : 0,
+      viewportHeight: vh,
+      narrow: false,
+      reducedMotion,
+    });
   };
   const seen: string[] = [];
   // The largest change between two nearby scroll positions.
@@ -118,7 +195,50 @@ test("the camera path is continuous and visits every chapter in order", () => {
   expect(backwards).toBe(0);
   expect(betweenStills).toBe(0);
   expect(seen).toEqual(chapters.map(({ id }) => id));
-  expect(previous.pose.f).toBe(6);
+  expect(previous.pose.f).toBe(chapters.length - 1);
+});
+
+test("scrolling walks through the weeks, and the slider scrolls the page", async ({
+  page,
+}) => {
+  await page.route("**/api/data/**", (route) =>
+    route.fulfill({ json: reading }),
+  );
+  await page.goto("/space/mainnet#history");
+  const history = page.locator("#history");
+  const slider = history.getByRole("slider", { name: "Week" });
+  await expect(history).toContainText("18 November 2024");
+  await expect(history).toContainText("64.78 PB");
+  // The page glides to the chapter. Keys pressed on the way would compete.
+  await expect
+    .poll(() =>
+      history.evaluate((section) => Math.abs(section.getBoundingClientRect().top)),
+    )
+    .toBeLessThan(30);
+  await slider.focus();
+  const before = await page.evaluate(() => scrollY);
+  // The peak, twelve weeks in.
+  for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowRight");
+  await expect(slider).toHaveAttribute(
+    "aria-valuetext",
+    "Week of 10 February 2025: 630.49 PB pledged",
+  );
+  await expect(history.locator(".yours")).toHaveText("1 in 63,000");
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(before);
+  await page.keyboard.press("End");
+  await expect(history.locator("dd").first()).toHaveText("21 December 2026");
+  await expect(
+    page
+      .getByRole("navigation", { name: "Chapters" })
+      .getByRole("link", { name: "Week by week" }),
+  ).toHaveAttribute("aria-current", "step");
+  // Networks without weekly samples go straight to the chain.
+  await page.goto("/space/chronos");
+  await expect(page.locator("#chain")).toBeAttached();
+  await expect(page.locator("#history")).toHaveCount(0);
+  await expect(
+    page.getByRole("navigation", { name: "Chapters" }).getByRole("link"),
+  ).toHaveCount(7);
 });
 
 test("the wheel scrolls the page over the model, and the rail follows", async ({
@@ -237,6 +357,29 @@ test.describe("on a touch screen", () => {
     await pinch(2);
     expect(await pageZoom()).toBeGreaterThan(1.5);
   });
+});
+
+test("the weekly history does not need a live reading", async ({ page }) => {
+  await page.route("**/api/data/**", (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  );
+  await page.goto("/space/mainnet#history");
+  await expect(
+    page.getByText("Connection unavailable", { exact: true }),
+  ).toBeVisible();
+  const heading = page.getByRole("heading", { name: "Mainnet, week by week" });
+  await expect(heading).toBeVisible();
+  // The notice stays clear of the heading, and the weeks keep their numbers.
+  const notice = (await page.locator(".notice").boundingBox())!;
+  await expect
+    .poll(async () => (await heading.boundingBox())!.y)
+    .toBeGreaterThanOrEqual(notice.y + notice.height);
+  await expect(page.locator("#history dd").nth(1)).toHaveText(/ PB$/);
+  // Sample mode replaces the readings, not the history, and says so.
+  await page.getByRole("button", { name: "Use sample data" }).click();
+  await expect(page.locator(".sample-notice")).toContainText(
+    "Only the weekly history is real.",
+  );
 });
 
 test("a contribution finds its place, and too little for a cube says so", async ({

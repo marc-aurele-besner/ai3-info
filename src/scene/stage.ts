@@ -41,7 +41,9 @@ import {
   WebGLRenderer,
 } from "three";
 import { planCubes } from "./cubes";
-import { type Pose, wheelZoom } from "./descent";
+import type { Week } from "./crown";
+import { chaptersFor, type Pose, wheelZoom } from "./descent";
+import { Finish } from "./finish";
 import { loadRing } from "./ring";
 import { Swarm } from "./swarm";
 
@@ -159,6 +161,11 @@ export class Stage {
   private readonly camera = new PerspectiveCamera(28, 1, 0.1, 400);
   private readonly fog = new Fog("#01040d", 10, 60);
   private readonly environment;
+  private readonly finish: Finish;
+  /** Index of the last chapter, where the visitor flies the model. */
+  private readonly last: number;
+  /** Index of each chapter this file cares about. */
+  private readonly at: { space: number; chain: number; sandbox: number };
   private readonly coreLight = new PointLight("#4f7dff", 90, 0, 1.6);
   private readonly swarm: Swarm;
   private readonly font: string;
@@ -212,6 +219,11 @@ export class Stage {
   private readonly parallax = { x: 0, y: 0 };
   /** Whether shaders were compiled ahead of the first scroll. */
   private warmed = false;
+  /** Picture quality, lowered on devices that cannot keep up. */
+  private quality = 1;
+  private slowness = 0;
+  /** Whether the last frame asked for another one. */
+  private flowing = false;
   private time = 0;
   private spin = 0;
   private readonly velocity = new Vector3();
@@ -245,15 +257,28 @@ export class Stage {
       onReady: () => void;
       onLost: () => void;
     },
+    /** Weekly samples, for networks that have them. */
+    weeks: Week[] = [],
   ) {
+    const chapters = chaptersFor(weeks.length > 0);
+    const indexOf = (chapter: string) =>
+      chapters.findIndex(({ id }) => id === chapter);
+    this.last = chapters.length - 1;
+    this.at = {
+      space: indexOf("space"),
+      chain: indexOf("chain"),
+      sandbox: indexOf("sandbox"),
+    };
     this.renderer = new WebGLRenderer({
-      antialias: true,
+      // The scene is drawn into Finish's own smoothed target instead.
+      antialias: false,
       alpha: true,
       powerPreference: "low-power",
     });
     this.renderer.setClearColor(0, 0);
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
+    this.finish = new Finish(this.renderer);
     this.canvas = this.renderer.domElement;
     this.canvas.setAttribute("aria-hidden", "true");
     const mono = getComputedStyle(host).getPropertyValue("--font-geist-mono");
@@ -298,7 +323,7 @@ export class Stage {
     const glass = new MeshStandardMaterial({
       color: "#5d7fe0",
       metalness: 0.1,
-      roughness: 0.05,
+      roughness: 0.4,
       transparent: true,
       opacity: 0.1,
       side: DoubleSide,
@@ -312,7 +337,7 @@ export class Stage {
       fog: false,
     });
     this.glassMaterials = [
-      { material: glass, opacity: 0.1 },
+      { material: glass, opacity: 0.045 },
       { material: edges, opacity: 0.4 },
     ];
     this.glassCube.add(
@@ -333,7 +358,7 @@ export class Stage {
       new MeshStandardMaterial({
         roughness: 0.45,
         metalness: 0.1,
-        envMapIntensity: 0.55,
+        envMapIntensity: 0.4,
         emissive: "#22408f",
         emissiveIntensity: 0.55,
       }),
@@ -372,7 +397,7 @@ export class Stage {
     this.stars = stars;
     this.streaks = streaks;
     scene.add(this.ring, this.glassCube, this.glow, this.model, stars, streaks);
-    this.swarm = new Swarm(scene, this.font);
+    this.swarm = new Swarm(scene, this.font, chapters, weeks);
 
     host.append(this.canvas);
     this.intersection = new IntersectionObserver((entries) => {
@@ -419,6 +444,7 @@ export class Stage {
     this.resize.disconnect();
     disposeTree(this.scene);
     this.environment.dispose();
+    this.finish.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.canvas.remove();
@@ -631,10 +657,31 @@ export class Stage {
     this.width = this.host.clientWidth;
     this.height = this.host.clientHeight;
     if (!this.width || !this.height) return;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+    // Sharp on small screens, and never more pixels than a laptop can fill.
+    const sharpest = Math.sqrt(3.2e6 / (this.width * this.height));
+    const ratio =
+      Math.min(devicePixelRatio || 1, 2, sharpest) * this.quality;
+    this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(this.width, this.height);
+    this.finish.setSize(this.canvas.width, this.canvas.height);
     // Resizing clears the canvas, so draw again before the browser paints.
     this.render(performance.now());
+  }
+
+  /** Trades sharpness, then glow, for speed when frames keep coming late. */
+  private keepUp(delta: number) {
+    if (this.quality <= 0.5) return;
+    // It takes a run of slow frames: about 40, or a dozen very slow ones.
+    this.slowness = mix(
+      this.slowness,
+      delta > 0.038 ? 1 : 0,
+      delta < 0.1 ? 0.03 : 0.1,
+    );
+    if (this.slowness < 0.7) return;
+    this.slowness = 0;
+    this.quality -= 0.25;
+    this.finish.glow = this.quality > 0.5;
+    this.fit();
   }
 
   private wake() {
@@ -769,7 +816,11 @@ export class Stage {
 
   /** Where the mouse meets the plane of the mark, while the mark is shown. */
   private pointerOnMark(f: number): Vector3 | null {
-    if (!this.look || this.settings.reducedMotion || Math.abs(f - 1) >= 0.7)
+    if (
+      !this.look ||
+      this.settings.reducedMotion ||
+      Math.abs(f - this.at.space) >= 0.7
+    )
       return null;
     const { ray } = this.scratch;
     const from = this.camera.position;
@@ -903,13 +954,24 @@ export class Stage {
       material.opacity = opacity * glassShown;
     for (const part of [this.glassCube, this.model, this.glow])
       part.position.set(pose.cx, pose.cy, 0);
-    this.glow.material.opacity = 0.9 * (1 - m * 0.75) * birth * pose.glow;
+    this.glow.material.opacity = 0.36 * (1 - m * 0.75) * birth * pose.glow;
+    const { last } = this;
+    // Off while the glass jar stands where the light is.
     this.coreLight.intensity =
-      90 * Math.max(0.03, 1 - f * 0.97, Math.min(1, (f - 5.6) * 2.5));
+      50 *
+      Math.max(
+        0.05 * clamp(Math.abs(f - this.at.chain) - 0.2),
+        1 - f * 0.97,
+        Math.min(1, (f - last + 0.4) * 2.5),
+      );
     this.stars.rotation.y = this.spin * 0.05;
 
     // The core's cells give way to the swarm, and return at the end.
-    const cellsShown = Math.max(0, 1 - f * 5, Math.min(1, (f - 5.75) * 5));
+    const cellsShown = Math.max(
+      0,
+      1 - f * 5,
+      Math.min(1, (f - last + 0.25) * 5),
+    );
     this.cells.visible = cellsShown > 0.01;
     if (this.placeCells(goal, k, cellsShown)) moving = true;
     this.lab.visible = m > 0.02;
@@ -937,23 +999,29 @@ export class Stage {
       settings.contribution,
     );
     this.swarm.arrange(
-      goal.f > 3.5 || alone?.unit === together?.unit ? together : alone,
+      goal.f > this.at.sandbox - 0.5 || alone?.unit === together?.unit
+        ? together
+        : alone,
     );
     if (!this.warmed) {
       this.warmed = true;
       this.streaks.visible = true;
-      this.swarm.warm(this.renderer, this.scene, camera, height);
+      this.swarm.warm(this.renderer, height, () =>
+        this.finish.warm(this.scene, camera),
+      );
     }
     const settling = this.swarm.update({
       f,
+      week: pose.week,
       time: this.time,
       delta,
       reducedMotion,
       height,
       pointer: this.pointerOnMark(f),
+      eye: camera.position,
     });
     if (settling) moving = true;
-    const inField = Math.max(0, 1 - Math.abs(f - 2) * 1.6);
+    const inField = Math.max(0, 1 - Math.abs(f - this.at.chain) * 1.6);
     this.fog.near = mix(60, 5, inField);
     this.fog.far = mix(200, 27, inField);
 
@@ -970,7 +1038,12 @@ export class Stage {
     this.streaks.visible = streak > 0.01;
     if (this.streaks.visible) moving = true;
 
-    this.renderer.render(this.scene, camera);
-    if (moving || playing || this.pressed.size) this.wake();
+    this.finish.rush = streak;
+    this.finish.render(this.scene, camera);
+    // Time since the last frame says nothing after the model stood still.
+    const flowing = this.flowing;
+    this.flowing = moving || playing || this.pressed.size > 0;
+    if (this.flowing) this.wake();
+    if (flowing) this.keepUp(delta);
   }
 }

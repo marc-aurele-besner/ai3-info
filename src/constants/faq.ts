@@ -11,7 +11,7 @@ export type FieldNote = {
 export const fieldNotes = (count: number): FieldNote[] => [
   {
     question: "What am I looking at?",
-    answer: `A playful model of the selected network’s totals. On the way down, every cube stands for the same amount of storage. Here, the ${count} cells are equal visual portions, not real farmers, locations, or a measure of decentralization. Select a reading, then inspect a cell to connect the model to the numbers.`,
+    answer: `A playful model of the selected network’s totals. On the way down, every cube stands for the same amount of storage, except in the weekly history, which has its own scale. Here, the ${count} cells are equal visual portions, not real farmers, locations, or a measure of decentralization. Select a reading, then inspect a cell to connect the model to the numbers.`,
     link: { href: "/about", label: "See where the data comes from" },
   },
   {

@@ -2,16 +2,19 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import type { Week } from "@/scene/crown";
 import { Stage, type StageSettings } from "@/scene/stage";
 
 export type SceneProps = {
   settings: StageSettings;
+  /** Weekly samples, for networks that have them. */
+  weeks?: Week[];
   onSelect: (cell: number | null) => void;
   /** Hands over the running 3D view, and null when it goes away. */
   onStage: (stage: Stage | null) => void;
 };
 
-export function Scene({ settings, onSelect, onStage }: SceneProps) {
+export function Scene({ settings, weeks, onSelect, onStage }: SceneProps) {
   const host = useRef<HTMLDivElement>(null);
   const stage = useRef<Stage | null>(null);
   const latest = useRef(settings);
@@ -22,11 +25,15 @@ export function Scene({ settings, onSelect, onStage }: SceneProps) {
   useEffect(() => {
     let current: Stage;
     try {
-      current = new Stage(host.current!, {
-        onSelect,
-        onReady: () => setState("ready"),
-        onLost: () => setState("unavailable"),
-      });
+      current = new Stage(
+        host.current!,
+        {
+          onSelect,
+          onReady: () => setState("ready"),
+          onLost: () => setState("unavailable"),
+        },
+        weeks,
+      );
     } catch {
       // No WebGL on this device.
       setState("unavailable");
@@ -40,7 +47,7 @@ export function Scene({ settings, onSelect, onStage }: SceneProps) {
       stage.current = null;
       current.dispose();
     };
-  }, [onSelect, onStage]);
+  }, [weeks, onSelect, onStage]);
 
   useEffect(() => {
     latest.current = settings;
