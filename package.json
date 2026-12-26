@@ -21,7 +21,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "playwright test",
-    "history:update": "node scripts/update-history.mjs"
+    "history:update": "node scripts/update-history.mjs && node scripts/update-economy.mjs"
   },
   "dependencies": {
     "@autonomys/auto-consensus": "^1.6.9",

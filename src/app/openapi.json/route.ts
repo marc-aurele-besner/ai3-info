@@ -4,6 +4,11 @@ import { activeNetworks } from "@/constants/networks";
 export const dynamic = "force-static";
 
 const bytes = { type: "string", pattern: "^\\d+$" };
+const shannons = {
+  type: "string",
+  pattern: "^\\d+$",
+  description: "Whole Shannons (1 AI3 = 10^18)",
+};
 
 export function GET() {
   return Response.json({
@@ -12,7 +17,7 @@ export function GET() {
       title: `${siteName} network data API`,
       version: "1.0.0",
       description:
-        "Latest Autonomys Network readings (space pledged, archived chain size, block height) and weekly mainnet history. Free, no key. Please poll at most once every 30 seconds.",
+        "Latest Autonomys Network readings (space pledged, archived chain size, block height) and weekly mainnet history with AI3 supply, storage fees and staking. Free, no key. Please poll at most once every 30 seconds.",
       license: { name: "MIT", identifier: "MIT" },
     },
     externalDocs: { url: `${url}/developers` },
@@ -67,6 +72,26 @@ export function GET() {
           },
         },
       },
+      "/data/mainnet-economy.json": {
+        get: {
+          operationId: "getMainnetEconomy",
+          summary: "Weekly AI3 supply, storage fee and staking since November 2024",
+          responses: {
+            200: {
+              description:
+                "Weekly samples, oldest first, at the same blocks as the history",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "array",
+                    items: { $ref: "#/components/schemas/EconomySample" },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
     },
     components: {
       schemas: {
@@ -91,6 +116,28 @@ export function GET() {
             block: { type: "integer" },
             spacePledgedBytes: bytes,
             blockchainSizeBytes: bytes,
+          },
+        },
+        EconomySample: {
+          type: "object",
+          required: [
+            "date",
+            "block",
+            "consensusSupply",
+            "domainSupply",
+            "remainingRewards",
+            "byteFee",
+          ],
+          properties: {
+            date: { type: "string", format: "date" },
+            block: { type: "integer" },
+            consensusSupply: shannons,
+            domainSupply: shannons,
+            remainingRewards: shannons,
+            byteFee: shannons,
+            staked: { ...shannons, type: ["string", "null"] },
+            operators: { type: ["integer", "null"] },
+            stakers: { type: ["integer", "null"] },
           },
         },
       },

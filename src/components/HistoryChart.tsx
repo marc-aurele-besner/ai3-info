@@ -3,6 +3,13 @@
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import { formatBytes } from "@/utils/storage";
 
+// Named instead of passed in: server pages cannot hand a function to the browser.
+const formats = {
+  bytes: formatBytes,
+  ai3: (value: number) =>
+    `${value.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 2 })} AI3`,
+};
+
 type Point = { date: string; value: number };
 
 const day = (iso: string, options: Intl.DateTimeFormatOptions) =>
@@ -16,14 +23,17 @@ function axisSteps(max: number): number[] {
   return [0, 1, 2, 3, 4].map((n) => n * step);
 }
 
-/** Weekly line chart. The monthly table on the page holds the same readings. */
+/** Weekly line chart. A table on the same page should hold the readings too. */
 export function HistoryChart({
   label,
   points,
+  unit = "bytes",
 }: {
   label: string;
   points: Point[];
+  unit?: keyof typeof formats;
 }) {
+  const format = formats[unit];
   const [active, setActive] = useState<number | null>(null);
   const steps = axisSteps(Math.max(...points.map(({ value }) => value)));
   const top = steps[steps.length - 1];
@@ -69,7 +79,7 @@ export function HistoryChart({
     <figure className="history-chart">
       <figcaption>
         <span>{label}</span>
-        <strong>{formatBytes(marker.value)}</strong>
+        <strong>{format(marker.value)}</strong>
         <span>
           {day(marker.date, { day: "numeric", month: "short", year: "numeric" })}
         </span>
@@ -82,7 +92,7 @@ export function HistoryChart({
         aria-valuemin={0}
         aria-valuemax={points.length - 1}
         aria-valuenow={active ?? points.length - 1}
-        aria-valuetext={`${formatBytes(marker.value)}, ${day(marker.date, { dateStyle: "long" })}`}
+        aria-valuetext={`${format(marker.value)}, ${day(marker.date, { dateStyle: "long" })}`}
         onPointerMove={onPointerMove}
         onPointerDown={onPointerMove}
         onPointerLeave={() => setActive(null)}
@@ -91,7 +101,7 @@ export function HistoryChart({
       >
         {steps.map((step) => (
           <span key={step} className="chart-grid" style={{ top: `${y(step)}%` }}>
-            <span>{formatBytes(step)}</span>
+            <span>{format(step)}</span>
           </span>
         ))}
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
