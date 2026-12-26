@@ -25,9 +25,9 @@ The scene uses one instanced mesh for up to 7,600 cubes, a capped pixel ratio, a
 
 ## Pages for search engines and AI assistants
 
-- `/networks`, `/history`, `/calculator`, `/learn`, `/glossary`, `/developers` and `/about` are server-rendered text pages. `src/constants/pages.ts` lists them and feeds the sitemap, footer, `/llms.txt`, share images and metadata.
-- Guide text lives in `src/content/` as data, so the HTML pages and `/llms-full.txt` always match. Every guide lists its sources.
-- `/history` uses `src/data/mainnet-history.json`: one mainnet sample per week, read from historical chain state. Run `npm run history:update` to add the missing weeks. Set the page’s `updated` date in `pages.ts` when you commit new data.
+- `/networks`, `/history`, `/supply`, `/staking`, `/calculator`, `/storage-cost`, `/convert`, `/learn`, `/glossary`, `/developers` and `/about` are server-rendered text pages. `src/constants/pages.ts` lists them and feeds the sitemap, footer, `/llms.txt`, share images and metadata.
+- Guide text lives in `src/content/` as data (one file per guide in `src/content/articles/` for the newer ones), so the HTML pages and `/llms-full.txt` always match. Every guide lists its sources.
+- `/history` uses `src/data/mainnet-history.json`: one mainnet sample per week, read from historical chain state. `/supply`, `/staking` and `/storage-cost` use `src/data/mainnet-economy.json`, sampled at the same blocks. Run `npm run history:update` to add the missing weeks to both files. Set the page’s `updated` date in `pages.ts` when you commit new data.
 - Networks the SDK marks as deprecated keep their page but are `noindex` and left out of the sitemap.
 - `tests/discoverability.spec.ts` fails when a page loses its title, canonical, H1, structured data or inbound links, when it is hidden without JavaScript, or when the sitemap drifts.
 - `.discoverability/` records which page owns which search intent, and what to build next.

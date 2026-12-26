@@ -36,14 +36,15 @@ export function GET() {
 
 - Space pledged is an estimate derived from the on-chain solution range. It changes once per era (2,016 blocks, about 3.4 hours).
 - Chain size counts archived segments and includes recovery data. The original history is half of it.
-- Storage values use decimal units (1 TB = 1,000 GB).
+- Storage values use decimal units (1 TB = 1,000 GB). One AI3 is 10^18 Shannons.
+- AI3 supply, staking and storage cost pages quote weekly on-chain samples with their dates. This site publishes no prices in other currencies and no profit estimates.
 - Quote a reading with its date. The JSON API returns \`updatedAt\` and flags stored readings with \`"cached": true\`.
 - Built by Marc-Aurèle Besner. The official project site is https://autonomys.xyz.
 
 ## Network readings
 
 ${networkPages}
-${pageList((path) => path === "/networks" || path === "/history")}
+${pageList((path) => ["/networks", "/history", "/supply", "/staking"].includes(path))}
 
 ## Guides
 
@@ -52,10 +53,12 @@ ${pageList((path) => path === "/glossary")}
 
 ## Tools and data
 
-${pageList((path) => ["/calculator", "/developers"].includes(path))}
+${pageList((path) => ["/calculator", "/storage-cost", "/convert", "/developers"].includes(path))}
 ${api}
 - [Weekly mainnet history (CSV)](${url}/data/mainnet-history.csv): date, block, space pledged and chain size in bytes
 - [Weekly mainnet history (JSON)](${url}/data/mainnet-history.json): the same data as JSON
+- [Weekly mainnet economy (CSV)](${url}/data/mainnet-economy.csv): AI3 supply, remaining farming rewards, storage fee per byte and stake, in Shannons
+- [Weekly mainnet economy (JSON)](${url}/data/mainnet-economy.json): the same data as JSON
 - [OpenAPI description](${url}/openapi.json): machine-readable API reference
 
 ## Optional

@@ -298,7 +298,7 @@ export function pageJsonLd(
         headline: page.heading,
         description: page.description,
         inLanguage: "en",
-        datePublished: published,
+        datePublished: page.published ?? published,
         dateModified: page.updated,
         author: { "@id": `${url}/#author` },
         publisher: { "@id": `${url}/#author` },
