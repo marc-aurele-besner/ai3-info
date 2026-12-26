@@ -45,7 +45,7 @@ export const pages = [
     title: "AI3 Supply: Total, On-Chain Split & History",
     heading: "AI3 token supply",
     description:
-      "How many AI3 exist, how many sit on the consensus chain and on Auto EVM, and how much is left for farming rewards. Weekly on-chain data since launch.",
+      "How many AI3 exist, how many sit on the consensus chain and on Auto EVM, and how much is left for farming rewards. Weekly on-chain data since November 2024.",
     updated: "2026-12-26",
     published: "2026-12-26",
     related: ["/learn/farming-rewards", "/staking", "/history"],
@@ -67,7 +67,7 @@ export const pages = [
     title: "Autonomys Storage Cost Calculator (AI3 per GB)",
     heading: "What does it cost to store data on Autonomys?",
     description:
-      "Enter a file size to see the AI3 storage fee on Autonomys Mainnet at the latest weekly rate, with the fee formula and the price per MB since launch.",
+      "Enter a file size to see the AI3 storage fee on Autonomys Mainnet at the latest weekly rate, with the fee formula and the price per GB by week since launch.",
     updated: "2026-12-26",
     published: "2026-12-26",
     related: ["/learn/auto-drive", "/learn/space-pledged", "/learn/storage-networks"],
@@ -248,7 +248,7 @@ export const pages = [
     heading: "Autonomys glossary",
     description:
       "Plain definitions of Autonomys terms: archiving, plot, sector, piece, segment, solution range, era, farmer, operator, timekeeper, Shannon and more.",
-    updated: "2026-12-23",
+    updated: "2026-12-26",
     related: [
       "/learn/autonomys-network",
       "/learn/proof-of-archival-storage",
