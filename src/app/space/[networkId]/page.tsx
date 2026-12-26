@@ -87,10 +87,10 @@ export default async function Home({
       <Observatory
         key={networkId}
         networkId={networkId}
-        networks={publicNetworks.map(({ id, name, deprecated }) => ({
-          id,
-          name,
-          deprecated,
+        networks={publicNetworks.map((network) => ({
+          id: network.id,
+          name: networkLabel(network),
+          deprecated: network.deprecated,
         }))}
         initialData={snapshot}
       />

@@ -42,8 +42,6 @@ const nextConfig = {
       "react",
       "react-dom",
       "three",
-      "@react-three/fiber",
-      "@react-three/drei",
     ],
   },
 };

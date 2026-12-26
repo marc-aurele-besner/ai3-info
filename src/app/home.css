@@ -1,0 +1,1030 @@
+/* The network pages, and the status pages that share their 3D view.
+
+   The page is a film: a stage pinned behind a tall track of chapters. The
+   script in useDescent.ts sets three numbers as you scroll:
+     --solid  how solid a chapter's text is, 0 to 1
+     --shift  how far that text has drifted, -1 to 1
+     --away   how far the page has left the first screen, 0 to 1
+   Without JavaScript they keep their defaults and all text stays readable. */
+
+.home {
+  display: flow-root;
+  --vh: 100svh;
+  --header: 64px;
+  --bar: 56px;
+  --notices: 0px;
+  --gutter: max(3vw, 20px);
+  max-width: none;
+  padding: 0;
+  position: relative;
+}
+.home > footer {
+  position: relative;
+  padding: 1px var(--gutter) 0;
+  background: var(--background);
+  border-top: 1px solid var(--line);
+}
+.home > footer .footer-nav {
+  margin-top: 0;
+  border-top: 0;
+}
+
+/* Header: the site navigation scrolls away, the network controls stay. */
+.home .site-header {
+  position: absolute;
+  z-index: 30;
+  inset: 0 0 auto;
+  min-height: var(--header);
+  padding: 0 var(--gutter);
+  border: 0;
+}
+.home .header-nav {
+  font-size: 15px;
+  color: var(--foreground);
+}
+.home .header-nav a {
+  padding: 11px 0;
+}
+.home .text-link,
+.home .text-button {
+  font-size: 15px;
+  min-height: 44px;
+}
+.network-bar {
+  position: sticky;
+  z-index: 29;
+  top: 0;
+  height: var(--bar);
+  /* Starts under the site header without taking up room in the film. */
+  margin-top: var(--header);
+  margin-bottom: calc((var(--header) + var(--bar)) * -1);
+}
+.network-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px 24px;
+  height: var(--bar);
+  padding: 0 var(--gutter);
+  background: linear-gradient(#000e, #000a 70%, #0000);
+}
+.home select {
+  appearance: none;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 34px 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #0a1022cc;
+  color: var(--strong);
+  font-size: 15px;
+  font-weight: 550;
+}
+.home select:hover {
+  border-color: var(--accent);
+}
+.home option {
+  background: #0a1022;
+}
+.home .select-wrap {
+  max-width: none;
+}
+.home .select-wrap svg {
+  right: 12px;
+}
+.connection {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.connection .freshness {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--you);
+}
+.status-dot.muted {
+  background: #f0b36a;
+}
+.connection + .text-button {
+  margin-left: auto;
+}
+.icon-button {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+.icon-button svg {
+  width: 18px;
+  height: 18px;
+}
+.icon-button:hover:not(:disabled) {
+  background: #9db5ff29;
+}
+.notices {
+  display: grid;
+  gap: 6px;
+  margin: 0 var(--gutter);
+}
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 20px;
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 8px;
+  background: #3a2913;
+  color: #ffe6c4;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.notice :is(a, button) {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.notice-actions {
+  display: flex;
+  gap: 20px;
+}
+.sample-notice {
+  background: #16254a;
+  color: #dfe7ff;
+}
+
+/* The film */
+.film {
+  position: relative;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.film p {
+  margin: 0;
+}
+.film h2 {
+  margin: 0;
+  color: var(--strong);
+  font-size: 27px;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+  text-wrap: balance;
+}
+.film h2.big {
+  font-size: clamp(36px, 4vw, 56px);
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.film-stage {
+  position: sticky;
+  top: 0;
+  /* The tallest the window gets, so a phone's address bar never resizes it. */
+  height: 100lvh;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 60%, #0a1738, #000 65%);
+}
+.film-track {
+  position: relative;
+  margin-top: -100lvh;
+  /* Gaps between the text belong to the model underneath. */
+  pointer-events: none;
+}
+.film-track :is(a, button, input, select, summary, label) {
+  pointer-events: auto;
+}
+.film-track input[type="range"] {
+  height: 44px;
+}
+/* The network's name stands behind the ring and leaves with the first screen. */
+.ghost {
+  position: absolute;
+  inset: calc(172px + var(--notices)) 40px auto 0;
+  text-align: center;
+  font-size: min(24vw, calc(var(--vh) * 0.42));
+  line-height: 0.86;
+  font-weight: 700;
+  letter-spacing: -0.065em;
+  white-space: nowrap;
+  color: #4263cf;
+  opacity: calc(1 - var(--away, 0) * 1.6);
+  transform: translateY(calc(var(--away, 0) * -14vw))
+    scale(calc(1 + var(--away, 0) * 0.5));
+}
+.scene,
+.scene-viewport {
+  position: absolute;
+  inset: 0;
+}
+.scene-viewport canvas {
+  display: block;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.4s;
+  /* A vertical swipe scrolls the page. Everything else moves the model. */
+  touch-action: pan-y pinch-zoom;
+}
+[data-state="ready"] .scene-viewport canvas {
+  opacity: 1;
+}
+.scene-viewport canvas:active {
+  cursor: grabbing;
+}
+.scene-loading {
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+.scene-loading::before {
+  content: "";
+  width: 150px;
+  height: 150px;
+  border: 10px solid #24345f;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 1.6s linear infinite;
+}
+@media (scripting: none) {
+  .film-stage {
+    position: relative;
+  }
+  .scene-loading {
+    display: none;
+  }
+}
+/* Without 3D, the still picture steps back behind the words. */
+.scene-fallback {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+.scene-fallback img {
+  width: min(900px, 100%);
+  height: auto;
+  margin: auto;
+  opacity: calc(0.95 - var(--away, 0) * 0.7);
+  /* Its black background lets the network's name through. */
+  mix-blend-mode: lighten;
+}
+.scene-fallback div {
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 0 16px;
+  opacity: calc(1 - var(--away, 0) * 2);
+}
+.scene-fallback strong {
+  color: var(--strong);
+}
+.film:has(.scene-fallback) .in-3d {
+  display: none;
+}
+
+/* Chapters */
+.chapter {
+  height: calc(var(--vh) * 2.3);
+  scroll-margin-top: -24px;
+}
+.chapter-pin {
+  position: sticky;
+  top: 0;
+  height: var(--vh);
+  display: flex;
+  align-items: center;
+  padding: calc(var(--bar) + 16px) max(6vw, 24px) 32px;
+}
+.chapter-pin::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: var(--solid, 1);
+}
+.chapter.left .chapter-pin::before {
+  background: linear-gradient(
+    to right,
+    #00040d 10%,
+    #00040de6 34%,
+    #0000 54%
+  );
+}
+.chapter.right .chapter-pin::before {
+  background: linear-gradient(to left, #00040d 20%, #00040de6 42%, #0000 58%);
+}
+.chapter.right .chapter-pin {
+  justify-content: flex-end;
+}
+.chapter-text {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 12px;
+  width: min(580px, 46vw);
+  max-height: calc(var(--vh) - var(--bar) - 32px);
+  margin-left: -4px;
+  padding: 4px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  opacity: var(--solid, 1);
+  transform: translateY(calc(var(--shift, 0) * 60px));
+}
+.chapter.right .chapter-text {
+  width: min(520px, 42vw);
+  margin-right: 60px;
+}
+.chapter-text > :not(.chapter-reading) {
+  max-width: 440px;
+}
+.chapter-name {
+  font-size: 17px;
+  font-weight: 550;
+}
+.chapter-reading {
+  display: block;
+  color: var(--strong);
+  font-size: clamp(56px, 7.5vw, 116px);
+  line-height: 0.98;
+  letter-spacing: -0.06em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.skeleton-reading {
+  display: inline-block;
+  width: 3.4ch;
+  height: 0.72em;
+  background: #9caed361;
+}
+.film .lead {
+  color: var(--strong);
+  font-size: 19px;
+  line-height: 1.45;
+}
+.film .fine-print {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.film .text-link {
+  gap: 8px;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: #44527a;
+  text-underline-offset: 6px;
+}
+.film .inline-link {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.button-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 16px;
+  font-weight: 600;
+}
+.button-primary:hover:not(:disabled) {
+  background: var(--strong);
+  color: var(--on-accent);
+}
+.field-notes {
+  width: 100%;
+}
+.field-note {
+  width: 100%;
+  border-top: 1px solid var(--line);
+}
+.field-note:last-of-type {
+  border-bottom: 1px solid var(--line);
+}
+.field-note summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--strong);
+  font-weight: 550;
+}
+.field-note summary::-webkit-details-marker {
+  display: none;
+}
+.field-note summary::after {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.25s;
+}
+.field-note[open] summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+.field-note p {
+  font-size: 15px;
+}
+.block-trend {
+  font-size: 15px;
+}
+.block-trend > span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.block-sparkline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.block-sparkline svg {
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+/* First screen */
+.chapter.hero {
+  height: calc(var(--vh) * 1.7);
+}
+.hero .chapter-pin {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  padding-top: calc(var(--header) + var(--bar) + var(--notices) + 8px);
+  opacity: var(--solid, 1);
+}
+.hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 40px;
+  padding-right: 60px;
+}
+.home .hero h1 {
+  margin: 0;
+  color: var(--strong);
+  font-size: clamp(24px, 2.6vw, 40px);
+  line-height: 1.2;
+  font-weight: 600;
+}
+.hero-top p {
+  max-width: 62ch;
+  text-align: right;
+}
+.hero-readings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 0 32px;
+  padding-right: 60px;
+}
+.hero-readings > a {
+  display: grid;
+  gap: 2px;
+  padding: 12px 0 10px;
+  border-top: 1px solid #5067a8;
+}
+.hero-readings > a:hover {
+  border-color: #fff;
+}
+.hero-readings strong {
+  color: var(--strong);
+  font-size: clamp(26px, 3.6vw, 52px);
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hero-actions {
+  display: grid;
+  justify-items: center;
+}
+.home:has(.notice) {
+  --notices: 54px;
+}
+.home:has(.notice + .notice) {
+  --notices: 104px;
+}
+
+/* Your space */
+.sandbox-input {
+  width: 100%;
+}
+.sandbox-input > label {
+  font-size: 15px;
+  font-weight: 550;
+}
+.film .capacity-value {
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+}
+.film .capacity-amount {
+  max-width: calc(100% - 100px);
+  color: var(--strong);
+  font-size: 60px;
+  font-weight: 500;
+  border-bottom-width: 2px;
+}
+.film .amount-error {
+  font-size: 15px;
+  color: #ff9d7a;
+}
+.sandbox-input > input {
+  display: block;
+  width: 100%;
+  accent-color: var(--you);
+}
+.range-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.presets button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 15px;
+}
+.presets button[aria-pressed="true"] {
+  background: var(--strong);
+  color: var(--background);
+  border-color: var(--strong);
+}
+.sandbox-result {
+  font-size: 15px;
+}
+.sandbox-result strong {
+  display: block;
+  color: var(--you);
+  font-size: 48px;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.sandbox-result p + p {
+  color: var(--muted);
+}
+
+/* Explore freely */
+.chapter.free {
+  height: calc(var(--vh) * 1.15);
+}
+.free .chapter-pin {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+}
+.free-top h2 {
+  font-size: clamp(32px, 4vw, 56px);
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+.model-dock {
+  display: grid;
+  gap: 12px;
+  margin-right: 60px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #060b1aee;
+  pointer-events: auto;
+}
+.model-dock .field-note {
+  border: 0;
+}
+.model-dock .field-note p {
+  max-width: 80ch;
+}
+.model-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 24px;
+}
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #9db5ff26;
+}
+.segmented button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.segmented button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.scene-actions {
+  display: flex;
+}
+.spread-control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.spread-control input {
+  width: 110px;
+}
+.cell-inspector {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 15px;
+}
+.cell-inspector > div {
+  flex: 1;
+  min-width: 0;
+}
+.cell-inspector strong {
+  color: var(--strong);
+  font-weight: 600;
+}
+.cell-inspector p {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.cell-swatch {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin-top: 6px;
+  background: var(--accent);
+  transform: rotate(-15deg);
+}
+
+/* Chapter rail */
+.rail {
+  position: absolute;
+  z-index: 20;
+  inset: 0 0 0 auto;
+  width: 60px;
+  pointer-events: none;
+}
+.rail ol {
+  position: sticky;
+  top: calc(var(--vh) / 2 - 154px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rail a {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  pointer-events: auto;
+}
+.rail a::before {
+  content: "";
+  position: absolute;
+  right: 12px;
+  top: 21px;
+  width: 14px;
+  height: 2px;
+  background: #6076b5;
+  transition:
+    width 0.3s,
+    background 0.3s;
+}
+.rail a[aria-current]::before {
+  width: 30px;
+  background: #fff;
+}
+.rail span {
+  position: absolute;
+  right: 52px;
+  top: 9px;
+  padding: 1px 10px;
+  border-radius: 4px;
+  background: #0a1022;
+  font-size: 14px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.rail a:is(:hover, :focus-visible) span {
+  opacity: 1;
+}
+
+/* Page not found, and errors */
+.status-page {
+  position: relative;
+  height: calc(100svh - 20px);
+  min-height: 560px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 60% 60%, #0a1738, #000 65%);
+}
+.status-text {
+  position: relative;
+  height: 100%;
+  width: min(480px, 44vw);
+  margin-left: max(6vw, 24px);
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 16px;
+  font-size: 18px;
+  line-height: 1.6;
+  pointer-events: none;
+}
+.status-text :is(a, button) {
+  pointer-events: auto;
+}
+.home .status-text h1 {
+  margin: 0;
+  color: var(--strong);
+  font-size: clamp(42px, 6vw, 92px);
+  line-height: 0.95;
+  letter-spacing: -0.055em;
+}
+.status-text p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+
+/* Short screens */
+@media (max-height: 800px) {
+  .chapter-text {
+    gap: 7px;
+  }
+  .film h2.big {
+    font-size: 38px;
+  }
+  .film .capacity-amount {
+    font-size: 44px;
+  }
+  .presets {
+    margin-top: 4px;
+  }
+  .sandbox-result strong {
+    font-size: 38px;
+  }
+  .chapter-reading {
+    font-size: clamp(50px, 6.2vw, 88px);
+  }
+}
+/* Phones and small tablets: text rides in cards over the lower half, and the
+   model stays in view above it. Keep in step with NARROW_WIDTH. */
+@media (max-width: 859.98px) {
+  .home {
+    --header: 92px;
+    --bar: 92px;
+    --gutter: 16px;
+  }
+  .home .site-header {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 0 16px;
+  }
+  .home .header-nav {
+    order: 1;
+    width: 100%;
+    margin: 0;
+    justify-content: space-between;
+  }
+  .home .header-nav a {
+    padding: 10px 0;
+  }
+  .home .site-header .text-link {
+    margin-left: auto;
+    font-size: 14px;
+  }
+  .network-controls {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 0 12px;
+    background: linear-gradient(#000e 75%, #0000);
+  }
+  .network-controls .text-button {
+    font-size: 14px;
+  }
+  .network-controls .share-link {
+    order: 4;
+    min-width: 44px;
+    justify-content: center;
+  }
+  .network-controls .share-link span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .network-picker {
+    order: 0;
+    margin-right: auto;
+  }
+  .connection {
+    order: 2;
+  }
+  .connection + .text-button {
+    order: 3;
+  }
+  .connection .icon-button {
+    margin-left: -4px;
+  }
+  .home:has(.notice) {
+    --notices: 112px;
+  }
+  /* A notice needs the room more than the introduction does. */
+  .home:has(.notice) .hero-top p {
+    display: none;
+  }
+  .ghost {
+    /* Clear of the introduction, which takes four lines on small phones. */
+    inset: calc(max(38%, 316px) + var(--notices) / 2) 0 auto;
+    font-size: 26vw;
+  }
+  .chapter,
+  .chapter.hero,
+  .chapter.free {
+    height: auto;
+  }
+  .chapter-pin {
+    position: relative;
+    height: auto;
+    min-height: calc(var(--vh) * 1.25);
+    align-items: flex-end;
+    padding: 0 16px 48px;
+  }
+  .chapter-pin::before {
+    display: none;
+  }
+  .chapter-text,
+  .chapter.right .chapter-text {
+    width: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 22px 18px;
+    overflow: visible;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: #050916e8;
+  }
+  .chapter-text > :not(.chapter-reading) {
+    max-width: none;
+  }
+  .chapter-reading {
+    font-size: 58px;
+  }
+  .hero .chapter-pin {
+    min-height: var(--vh);
+    padding-bottom: 28px;
+  }
+  .hero-top {
+    flex-direction: column;
+    padding: 0;
+  }
+  .hero-top p {
+    text-align: left;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .hero-readings {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 12px;
+    padding: 0;
+  }
+  .hero-readings span {
+    font-size: 13px;
+  }
+  .hero-readings strong {
+    font-size: 20px;
+  }
+  .hero-actions {
+    grid-column: 1 / -1;
+    justify-items: stretch;
+    padding-top: 8px;
+  }
+  .hero-actions .text-button {
+    justify-content: center;
+  }
+  .free .chapter-pin {
+    min-height: var(--vh);
+    justify-content: space-between;
+    align-items: stretch;
+    gap: calc(var(--vh) * 0.42);
+    padding: calc(var(--bar) + 20px) 16px 32px;
+  }
+  .model-dock {
+    margin: 0;
+    padding: 14px;
+  }
+  .model-row {
+    gap: 10px;
+  }
+  .spread-control {
+    flex: 1 1 200px;
+  }
+  .spread-control input {
+    flex: 1;
+  }
+  .cell-inspector {
+    flex-wrap: wrap;
+  }
+  .cell-inspector > div {
+    flex-basis: 220px;
+  }
+  .cell-inspector .text-button {
+    margin-left: 25px;
+  }
+  .rail {
+    display: none;
+  }
+  .status-text {
+    width: auto;
+    margin: 0 20px;
+    align-content: end;
+    padding-bottom: 48px;
+  }
+}
+@media (max-width: 559.98px) {
+  /* The block height chapter still says when the reading was taken. */
+  .connection .freshness {
+    display: none;
+  }
+  .network-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 8px;
+  }
+  .network-controls .share-link {
+    order: 1;
+    justify-self: end;
+  }
+  .connection {
+    min-width: 0;
+    gap: 6px;
+  }
+  .connection .icon-button {
+    width: 36px;
+    margin: 0;
+  }
+  .connection [role="status"] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 420px) {
+  .segmented {
+    width: 100%;
+  }
+  .segmented button {
+    flex: 1;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+}

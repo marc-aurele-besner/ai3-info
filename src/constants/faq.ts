@@ -1,7 +1,7 @@
-// Shared by the visible "Field notes" section and the page's FAQPage JSON-LD,
+// Shared by the notes in the network page's chapters and the page's FAQPage JSON-LD,
 // so the structured data always matches what readers see.
 
-type FieldNote = {
+export type FieldNote = {
   question: string;
   answer: string;
   /** Where to read more, shown under the answer. */
@@ -11,7 +11,7 @@ type FieldNote = {
 export const fieldNotes = (count: number): FieldNote[] => [
   {
     question: "What am I looking at?",
-    answer: `A playful model of the selected network’s totals. The ${count} cells are equal visual portions, not real farmers, locations, or a measure of decentralization. Select a reading, then inspect a cell to connect the model to the numbers.`,
+    answer: `A playful model of the selected network’s totals. On the way down, every cube stands for the same amount of storage. Here, the ${count} cells are equal visual portions, not real farmers, locations, or a measure of decentralization. Select a reading, then inspect a cell to connect the model to the numbers.`,
     link: { href: "/about", label: "See where the data comes from" },
   },
   {
