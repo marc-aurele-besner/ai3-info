@@ -254,6 +254,7 @@ export function Observatory({ networkId, networks, initialData, weeks }: Props) 
           <div className="notice sample-notice">
             You’re in the playground. These are illustrative sample values,
             shared across all networks.
+            {weeks && " Only the weekly history is real."}
           </div>
         )}
       </NetworkBar>

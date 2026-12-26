@@ -209,8 +209,14 @@ test("scrolling walks through the weeks, and the slider scrolls the page", async
   const slider = history.getByRole("slider", { name: "Week" });
   await expect(history).toContainText("18 November 2024");
   await expect(history).toContainText("64.78 PB");
-  const before = await page.evaluate(() => scrollY);
+  // The page glides to the chapter. Keys pressed on the way would compete.
+  await expect
+    .poll(() =>
+      history.evaluate((section) => Math.abs(section.getBoundingClientRect().top)),
+    )
+    .toBeLessThan(30);
   await slider.focus();
+  const before = await page.evaluate(() => scrollY);
   // The peak, twelve weeks in.
   for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowRight");
   await expect(slider).toHaveAttribute(
@@ -369,6 +375,11 @@ test("the weekly history does not need a live reading", async ({ page }) => {
     .poll(async () => (await heading.boundingBox())!.y)
     .toBeGreaterThanOrEqual(notice.y + notice.height);
   await expect(page.locator("#history dd").nth(1)).toHaveText(/ PB$/);
+  // Sample mode replaces the readings, not the history, and says so.
+  await page.getByRole("button", { name: "Use sample data" }).click();
+  await expect(page.locator(".sample-notice")).toContainText(
+    "Only the weekly history is real.",
+  );
 });
 
 test("a contribution finds its place, and too little for a cube says so", async ({
