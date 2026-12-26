@@ -175,7 +175,7 @@ export default function StakingPage() {
                 caption: "First weekly reading of each month, newest first",
                 head: ["Date", "AI3 staked", "Operators", "Positions"],
                 rows: monthly.map((sample) => [
-                  formatDate(sample.date),
+                  unbroken(formatDate(sample.date)),
                   unbroken(formatAi3(sample.value)),
                   String(sample.operators),
                   String(sample.stakers),

@@ -1,6 +1,6 @@
 # Discoverability roadmap: AI3.info
 
-Updated 2026-12-23. Mode: run.
+Updated 2026-12-26. Mode: iterate.
 
 ## Done in the first round
 | Skill | Why (evidence) | Result |
@@ -16,10 +16,19 @@ Updated 2026-12-23. Mode: run.
 | structured-data, llms-txt, machine-readable-content | Covered network pages only | All pages, plus `llms-full.txt` and `openapi.json` |
 | discoverability-regression | No guard | `tests/discoverability.spec.ts` |
 
+## Done in the second round
+| Skill | Why (evidence) | Result |
+|---|---|---|
+| statistics-pages, original-research | Supply, stake and the storage fee are on-chain at every past block, and no page showed them | `/supply`, `/staking`, `mainnet-economy` as CSV and JSON |
+| calculator-generation, converter-generation | “Cost per GB”, AI3 to Shannon and block to date had no answer on the site | `/storage-cost`, `/convert` |
+| information-gain, how-to-pages, troubleshooting-pages | The guides stopped before rewards, problems, wallets and Auto EVM | 5 guides under `/learn` |
+| comparison-pages | Autonomys is compared with Filecoin, Arweave and Chia elsewhere without sources | `/learn/storage-networks` |
+| content-extractability | `/history` listed numbers without saying what changed | Recent changes, yearly summary and largest moves |
+
 ## Next
 | Skill | Why | Potential | Confidence | Effort |
 |---|---|---|---|---|
-| content-decay | `/history` needs new weeks; schedule `npm run history:update` | 3 | 2 | 1 |
+| content-decay | `/history`, `/supply`, `/staking` and `/storage-cost` need new weeks; schedule `npm run history:update` | 3 | 2 | 1 |
 | search-intent-mapping | Check titles against a Search Console export after about 6 weeks | 3 | 1 | 1 |
 | core-web-vitals | The ring model is 15 MB; measure LCP and INP on phones | 2 | 2 | 3 |
 

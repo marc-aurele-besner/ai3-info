@@ -23,6 +23,18 @@ export const glossary: Term[] = [
       "The process that turns blocks into archived history once they are 100 blocks deep. It adds recovery data and a commitment that lets anyone verify each piece.",
   },
   {
+    id: "auto-drive",
+    term: "Auto Drive",
+    definition:
+      "The service that stores files permanently on Autonomys. See [how it works](/learn/auto-drive).",
+  },
+  {
+    id: "auto-evm",
+    term: "Auto EVM",
+    definition:
+      "The smart contract chain of Autonomys. It runs Ethereum contracts and has chain ID 870. See [how to use it](/learn/auto-evm).",
+  },
+  {
     id: "block-height",
     term: "Block height",
     definition:
@@ -35,10 +47,10 @@ export const glossary: Term[] = [
       "The permanent Autonomys testnet, started in October 2024. Its tAI3 tokens are for testing. [Compare it with mainnet](/networks).",
   },
   {
-    id: "domain",
-    term: "Domain",
+    id: "cross-domain-transfer",
+    term: "Cross-domain transfer (XDM)",
     definition:
-      "A separate execution environment, such as Auto EVM, that relies on the Autonomys consensus chain for security and data availability.",
+      "A move of AI3 between the consensus chain and Auto EVM. See [how to move AI3](/learn/auto-evm).",
   },
   {
     id: "dsn",
@@ -47,16 +59,34 @@ export const glossary: Term[] = [
       "The network of farmers that stores pieces of archived history and serves them on request.",
   },
   {
+    id: "domain",
+    term: "Domain",
+    definition:
+      "A separate execution environment, such as Auto EVM, that relies on the Autonomys consensus chain for security and data availability.",
+  },
+  {
     id: "era",
     term: "Era",
     definition:
       "A period of 2,016 blocks, about 3.4 hours. The solution range is adjusted when an era ends.",
   },
   {
+    id: "existential-deposit",
+    term: "Existential deposit",
+    definition:
+      "The minimum balance an account needs to stay on the chain: 0.00001 AI3 on the consensus chain and 0.000001 AI3 on Auto EVM. See [wallets and addresses](/learn/wallets).",
+  },
+  {
     id: "farmer",
     term: "Farmer",
     definition:
       "Someone who pledges SSD space, stores pieces of archived history and uses them to produce blocks and votes. See [how to farm AI3](/learn/farming).",
+  },
+  {
+    id: "nomination-tax",
+    term: "Nomination tax",
+    definition:
+      "The part of the fees an operator keeps before the rest goes to its stakers. See [AI3 staking](/staking).",
   },
   {
     id: "nominator",
@@ -101,6 +131,12 @@ export const glossary: Term[] = [
       "Replacing an expired sector with a new selection of pieces, so recent history is stored as widely as old history.",
   },
   {
+    id: "reward-reserve",
+    term: "Reward reserve",
+    definition:
+      "The part of the 350 million AI3 set aside for farmers that has not been issued yet. See [AI3 supply](/supply).",
+  },
+  {
     id: "sector",
     term: "Sector",
     definition:
@@ -143,6 +179,12 @@ export const glossary: Term[] = [
       "The estimated disk space farming on the network, calculated from the solution range. See [its history](/history).",
   },
   {
+    id: "storage-fee",
+    term: "Storage fee",
+    definition:
+      "The fee per byte for data that joins the archived history. It follows the token supply and the space pledged. See [storage cost](/storage-cost).",
+  },
+  {
     id: "subspace",
     term: "Subspace Protocol",
     definition:
@@ -155,10 +197,28 @@ export const glossary: Term[] = [
       "A node with a very fast CPU that runs the proof-of-time chain. The network needs at least one honest timekeeper online to produce blocks.",
   },
   {
+    id: "total-supply",
+    term: "Total supply",
+    definition:
+      "Every AI3 that exists on the consensus chain and Auto EVM, including staked and locked tokens. See [the current figure](/supply).",
+  },
+  {
     id: "vote",
     term: "Vote",
     definition:
       "A solution that is good enough to support a block but not to produce one. The protocol expects nine votes per block, and each earns a reward.",
+  },
+  {
+    id: "vote-reward",
+    term: "Vote reward",
+    definition:
+      "AI3 paid for a solution that came close to winning a block and was included in it as a vote. See [farming rewards](/learn/farming-rewards).",
+  },
+  {
+    id: "wai3",
+    term: "WAI3",
+    definition:
+      "The ERC-20 version of AI3 on Auto EVM, exchanged 1:1. Contracts that only accept ERC-20 tokens use it. See [Auto EVM](/learn/auto-evm).",
   },
 ];
 

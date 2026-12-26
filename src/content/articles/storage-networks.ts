@@ -194,7 +194,7 @@ export const storageNetworks = (reading: Reading): Article => {
       },
       {
         label: "Arweave lightpaper (December 2023)",
-        url: "https://www.arweave.org/files/arweave-lightpaper.pdf",
+        url: "https://arweave.org/files/arweave-lightpaper.pdf",
       },
       {
         label: "Arweave docs: mining hardware guide",
