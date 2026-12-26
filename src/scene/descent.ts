@@ -284,6 +284,15 @@ export function chapterText(
   };
 }
 
+/**
+ * How much one ctrl + wheel event moves the camera away (above 1) or closer.
+ * A trackpad pinch sends many small steps and a mouse sends a few of about 100,
+ * so big steps are capped. Opposite steps cancel out.
+ */
+export function wheelZoom(deltaY: number) {
+  return Math.exp(Math.max(-20, Math.min(20, deltaY)) * 0.01);
+}
+
 /** Still scenes for pages that have no reading to show. */
 export function stillPose(scene: "lost" | "broken", narrow: boolean): Pose {
   const pose: Pose =

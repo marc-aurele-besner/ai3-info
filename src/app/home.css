@@ -231,7 +231,8 @@
   cursor: grab;
   opacity: 0;
   transition: opacity 0.4s;
-  /* A vertical swipe scrolls the page. Everything else moves the model. */
+  /* A vertical swipe scrolls the page and a pinch enlarges it. In the last
+     chapter the stage narrows this to pan-y, so a pinch zooms the model. */
   touch-action: pan-y pinch-zoom;
 }
 [data-state="ready"] .scene-viewport canvas {
