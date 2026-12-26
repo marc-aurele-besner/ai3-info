@@ -10,7 +10,9 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 /**
  * Normals for a model that ships only positions: smooth across a surface,
- * sharp where faces meet at more than about 35 degrees.
+ * sharp where faces meet at more than about 35 degrees. Larger faces count for
+ * more: the simplified ring has sliver triangles whose slightly tilted normals
+ * would otherwise leave blotches on its flat faces.
  */
 function creased(source: BufferGeometry): BufferGeometry {
   const from = source.getAttribute("position");
@@ -19,6 +21,7 @@ function creased(source: BufferGeometry): BufferGeometry {
   const positions = new Float32Array(count * 3);
   const normals = new Float32Array(count * 3);
   const faces = new Float32Array(count);
+  const areas = new Float32Array(count / 3);
   const facesAt: number[][] = [];
 
   for (let i = 0; i < count; i++) {
@@ -38,7 +41,9 @@ function creased(source: BufferGeometry): BufferGeometry {
     const x = ay * bz - az * by;
     const y = az * bx - ax * bz;
     const z = ax * by - ay * bx;
-    const length = Math.hypot(x, y, z) || 1;
+    const area = Math.hypot(x, y, z);
+    const length = area || 1;
+    areas[i / 3] = area;
     faces[i] = x / length;
     faces[i + 1] = y / length;
     faces[i + 2] = z / length;
@@ -55,9 +60,10 @@ function creased(source: BufferGeometry): BufferGeometry {
         faces[own + 1] * faces[other + 1] +
         faces[own + 2] * faces[other + 2];
       if (dot <= 0.82) continue;
-      x += faces[other];
-      y += faces[other + 1];
-      z += faces[other + 2];
+      const area = areas[other / 3];
+      x += faces[other] * area;
+      y += faces[other + 1] * area;
+      z += faces[other + 2] * area;
     }
     const length = Math.hypot(x, y, z) || 1;
     normals[i * 3] = x / length;
