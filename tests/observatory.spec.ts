@@ -125,14 +125,17 @@ test("failed refresh retains the last reading and retry recovers", async ({
         });
   });
   await page.goto("/space/mainnet");
-  await expect(page.getByText("4,321,988", { exact: true })).toBeVisible();
+  // The first screen and the chapter show the same reading.
+  const height = page.locator("#blocks .chapter-reading");
+  await expect(height).toHaveText("4,321,988");
+  await expect(page.locator("#arrive").getByText("4,321,988")).toBeVisible();
   await page.getByRole("button", { name: "Refresh network data" }).click();
   await expect(
     page.getByText("Last known reading", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("4,321,988", { exact: true })).toBeVisible();
+  await expect(height).toHaveText("4,321,988");
   await page.getByRole("button", { name: "Retry connection" }).click();
-  await expect(page.getByText("4,321,990", { exact: true })).toBeVisible();
+  await expect(height).toHaveText("4,321,990");
   await expect(page.getByText("Live network", { exact: true })).toBeVisible();
 });
 
@@ -235,12 +238,9 @@ test("WebGL failure preserves the data and calculator", async ({ page }) => {
   await expect(page.getByLabel("Storage amount")).toHaveValue("2.4");
 });
 
-test("loads mainnet directly and preserves the original scene, branding, and footer", async ({
+test("loads mainnet directly with the ring, branding, and footer", async ({
   page,
 }) => {
-  // Parsing the 15 MB ring model, generating text SDFs and compiling shaders
-  // for the lit scene takes ~15s under headless software WebGL.
-  test.slow();
   const assets = new Set<string>();
   page.on("response", (response) => {
     if (response.ok()) assets.add(new URL(response.url()).pathname);
@@ -250,29 +250,14 @@ test("loads mainnet directly and preserves the original scene, branding, and foo
   );
   await page.goto("/");
   await expect(page).toHaveURL(/\/space\/mainnet$/);
+  await expect(page.locator(".scene")).toHaveAttribute("data-state", "ready", {
+    timeout: 20_000,
+  });
+  expect(assets).toContain("/models/ring.glb");
+  expect(assets).toContain("/images/Autonomys.svg");
   await expect(
     page.getByRole("button", { name: "Network space", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  // The original scene (15 MB ring model, ~24 lights) renders every frame while
-  // it rotates. Headless Chromium uses software WebGL, where each such frame
-  // takes seconds and starves requestAnimationFrame, so Playwright's
-  // actionability checks never settle. Pausing switches to on-demand renders.
-  await page.getByRole("button", { name: "Pause rotation" }).click();
-  await expect(
-    page.getByRole("button", { name: "Resume rotation" }),
-  ).toBeVisible();
-  await expect
-    .poll(
-      () =>
-        assets.has("/models/ring.glb") &&
-        assets.has("/models/cube.glb") &&
-        assets.has("/images/Autonomys.svg") &&
-        assets.has("/fonts/GeistVF.woff"),
-    )
-    .toBe(true);
-  await expect(page.getByText("Loading network models…")).toHaveCount(0, {
-    timeout: 60_000,
-  });
   await expect(
     page.getByRole("link", { name: "Visit Marc-Aurèle on X (Twitter)" }),
   ).toBeVisible();

@@ -3,6 +3,7 @@ import { GoogleAnalytics } from "@next/third-parties/google";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import "./home.css";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",

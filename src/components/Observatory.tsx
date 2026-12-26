@@ -1,47 +1,39 @@
 "use client";
 
-import { Footer } from "./Footer";
-import { SiteHeader } from "./SiteHeader";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
+import { FiArrowRight, FiArrowUpRight } from "react-icons/fi";
+import { type FieldNote as Note, fieldNotes } from "@/constants/faq";
+import { planCubes } from "@/scene/cubes";
+import { type ChapterId, chapters } from "@/scene/descent";
+import type { StageSettings } from "@/scene/stage";
 import {
-  FiArrowDown,
-  FiArrowRight,
-  FiArrowUpRight,
-  FiBox,
-  FiCheck,
-  FiChevronDown,
-  FiCircle,
-  FiCopy,
-  FiPause,
-  FiPlay,
-  FiRefreshCw,
-  FiRotateCcw,
-  FiTarget,
-} from "react-icons/fi";
-import { SceneLoader } from "./SceneLoader";
-import { BlockSparkline } from "./BlockSparkline";
-import { formatAge, useNow, usePrefersReducedMotion } from "@/utils/hooks";
-import { useNetworkData } from "@/utils/useNetworkData";
+  jarLine,
+  markLine,
+  placeLine,
+  planetLine,
+  timesOver,
+} from "@/scene/story";
+import { useDescent } from "@/scene/useDescent";
 import type { ApiData } from "@/utils/api";
-import { fieldNotes } from "@/constants/faq";
+import { usePrefersReducedMotion } from "@/utils/hooks";
 import {
-  CAPACITY_MAX_TB,
-  CAPACITY_STEPS,
-  CAPACITY_UNITS,
-  type CapacityUnit,
-  capacityFromPosition,
   contributionShare,
-  formatAmount,
   formatBytes,
   formatOneIn,
   formatShare,
-  parseAmount,
-  positionFromCapacity,
   SAMPLE_DATA,
   storageBytes,
 } from "@/utils/storage";
+import { useNetworkData } from "@/utils/useNetworkData";
+import { BlockSparkline } from "./BlockSparkline";
+import { ContributionInput } from "./ContributionInput";
+import { FieldNote } from "./FieldNote";
+import { Footer } from "./Footer";
+import { ModelControls } from "./ModelControls";
+import { NetworkBar } from "./NetworkBar";
+import { SceneLoader } from "./SceneLoader";
+import { SiteHeader } from "./SiteHeader";
 
 type Props = {
   networkId: string;
@@ -49,37 +41,45 @@ type Props = {
   /** Last stored reading, rendered on the server so crawlers see real numbers. */
   initialData?: ApiData | null;
 };
-const metricInfo = {
-  space: {
-    title: "Space pledged",
-    label: "Storage, working together.",
-    description:
-      "Disk space committed by farmers to help secure the network. Each block in this model represents an equal share of the total pledged space.",
-    color: "terracotta",
-    guide: { href: "/learn/space-pledged", label: "How it is measured" },
-  },
-  chain: {
-    title: "Chain size",
-    label: "A growing shared history.",
-    description:
-      "The reported blockchain size. Each block in this model represents an equal share of that data, not a physical disk or an individual farmer.",
-    color: "sage",
-    guide: { href: "/learn/blockchain-size", label: "What it counts" },
-  },
-  blocks: {
-    title: "Block height",
-    label: "One block at a time.",
-    description:
-      "The latest block number reported by the network. A higher reading means the chain has advanced. The sculpture is symbolic, not a map of individual blocks.",
-    color: "ink",
-    guide: { href: "/learn/block-time", label: "How block time works" },
-  },
+
+const metrics = {
+  space: "Space pledged",
+  chain: "Chain size",
+  blocks: "Block height",
 } as const;
 
+/** One stop of the descent. Its text stays pinned while the model moves. */
+function Chapter({
+  id,
+  side,
+  children,
+}: {
+  id: ChapterId;
+  side: "left" | "right";
+  children: ReactNode;
+}) {
+  return (
+    <section className={`chapter ${side}`} id={id} data-chapter>
+      <div className="chapter-pin">
+        <div className="chapter-text">{children}</div>
+      </div>
+    </section>
+  );
+}
+
+function Reading({ value, pending }: { value?: string; pending: boolean }) {
+  if (value !== undefined) return value;
+  if (!pending) return "—";
+  return (
+    <>
+      <span className="skeleton skeleton-reading" />
+      <span className="sr-only">Loading</span>
+    </>
+  );
+}
+
 export function Observatory({ networkId, networks, initialData }: Props) {
-  const router = useRouter();
-  const [view, setView] = useState<"station" | "storage">("station");
-  const count = view === "station" ? 64 : 125;
+  const film = useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
   const [demo, setDemo] = useState(false);
   const {
@@ -90,34 +90,67 @@ export function Observatory({ networkId, networks, initialData }: Props) {
     refresh,
   } = useNetworkData(networkId, demo, initialData);
   const data = demo ? SAMPLE_DATA : liveData;
-  const [metric, setMetric] = useState<keyof typeof metricInfo>("space");
-  const [layout, setLayout] = useState<"globe" | "grid">("globe");
-  const [spread, setSpread] = useState(15);
-  const [playing, setPlaying] = useState(true);
-  const [selected, setSelected] = useState<number | null>(null);
-  const [resetKey, setResetKey] = useState(0);
+  const [model, setModel] = useState<
+    Pick<
+      StageSettings,
+      "view" | "layout" | "metric" | "spread" | "playing" | "selected"
+    >
+  >({
+    view: "station",
+    layout: "globe",
+    metric: "space",
+    spread: 15,
+    playing: true,
+    selected: null,
+  });
+  const changeModel = useCallback(
+    (change: Partial<typeof model>) =>
+      setModel((current) => ({ ...current, ...change })),
+    [],
+  );
+  const selectCell = useCallback(
+    (selected: number | null) => changeModel({ selected }),
+    [changeModel],
+  );
+  const count = model.view === "station" ? 64 : 125;
   const [capacity, setCapacity] = useState(10);
-  const [unit, setUnit] = useState<CapacityUnit>("TB");
-  const [amountText, setAmountText] = useState("10");
-  const [amountInvalid, setAmountInvalid] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [copyError, setCopyError] = useState(false);
-  const pledged = data
-    ? storageBytes(data.spacePledgedBytes, data.spacePledged)
-    : null;
-  const chain = data
-    ? storageBytes(data.blockchainSizeBytes, data.blockchainSize)
-    : null;
+  const contribution = capacity * 1e12;
+
+  const reading = useMemo<StageSettings["reading"]>(
+    () =>
+      data && {
+        height: data.blockHeight,
+        pledged: data.spacePledged,
+        chain: data.blockchainSize,
+        pledgedBytes: storageBytes(data.spacePledgedBytes, data.spacePledged),
+        chainBytes: storageBytes(data.blockchainSizeBytes, data.blockchainSize),
+      },
+    [data],
+  );
+  const settings = useMemo<StageSettings>(
+    () => ({ ...model, reducedMotion, contribution, reading }),
+    [model, reducedMotion, contribution, reading],
+  );
+  const pledged = reading?.pledgedBytes ?? null;
+  const chain = reading?.chainBytes ?? null;
+  const network = useMemo(() => planCubes(pledged, chain), [pledged, chain]);
+  const withYours = useMemo(
+    () => planCubes(pledged, chain, contribution),
+    [pledged, chain, contribution],
+  );
+
+  const [closeUp, setCloseUp] = useState(false);
+  const leaveCloseUp = useCallback(() => setCloseUp(false), []);
+  const { chapter, stage, attach } = useDescent(film, {
+    reducedMotion,
+    findIn: closeUp ? withYours : null,
+    onLeaveCloseUp: leaveCloseUp,
+  });
+
   const share =
     pledged !== null && pledged > 0
       ? contributionShare(capacity, pledged)
       : null;
-  const parsedUpdatedAt =
-    !demo && data?.updatedAt ? Date.parse(data.updatedAt) : NaN;
-  const updatedMs = Number.isFinite(parsedUpdatedAt) ? parsedUpdatedAt : null;
-  // Ticks outside the role="status" region so it is not announced every second.
-  const now = useNow(1000, updatedMs !== null);
-  const info = metricInfo[metric];
   const stale =
     !demo &&
     !!data &&
@@ -125,8 +158,9 @@ export function Observatory({ networkId, networks, initialData }: Props) {
       data.cached ||
       !data.updatedAt ||
       Date.now() - Date.parse(data.updatedAt) > 120000);
-  const network = networks.find(({ id }) => id === networkId);
-  const networkName = network?.name ?? networkId;
+  const current = networks.find(({ id }) => id === networkId);
+  const networkName = current?.name ?? networkId;
+  const place = networkName.replace(/ Testnet$/, "");
   const status = demo
     ? "Sample data"
     : error
@@ -140,130 +174,47 @@ export function Observatory({ networkId, networks, initialData }: Props) {
           : "Connecting";
   // Nothing to show yet, and nothing has failed: still waiting on a reading.
   const pending = !data && !error;
-  const selectedBytes =
-    metric === "space" ? pledged : metric === "chain" ? chain : null;
-
-  // Slider and presets work in whole TB, so they reset the unit to TB.
-  function setCapacityInTB(terabytes: number) {
-    setCapacity(terabytes);
-    setUnit("TB");
-    setAmountText(formatAmount(terabytes, "TB"));
-    setAmountInvalid(false);
-  }
-
-  function showInStorageLab() {
-    setView("storage");
-    setSelected(null);
-    document.getElementById("network-explorer")?.scrollIntoView();
-  }
-
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(
-        `${window.location.origin}/space/${networkId}`,
-      );
-      setCopied(true);
-      setCopyError(false);
-      setTimeout(() => setCopied(false), 2500);
-    } catch {
-      setCopyError(true);
-    }
-  }
+  const height = reading?.height.toLocaleString("en-US");
+  const [look, whatIsPledged, whyPledge, whyLarger, fresh] = fieldNotes(count);
+  const notes = (group: string, ...list: Note[]) => (
+    <div className="field-notes">
+      {list.map((note) => (
+        <FieldNote key={note.question} note={note} group={group} />
+      ))}
+    </div>
+  );
+  const flyButton = (closeUp || !!withYours?.yours) && (
+    <button
+      className="button-primary in-3d"
+      onClick={() => setCloseUp(!closeUp)}
+    >
+      {closeUp ? "Pull back out" : "Fly to your cubes"}
+    </button>
+  );
 
   return (
-    <div className="observatory">
+    <div className="observatory home">
       <a className="skip-link" href="#explore">
         Skip to network explorer
       </a>
       <SiteHeader />
-      <main id="explore">
-        <section className="intro">
-          <div>
-            <p className="eyebrow">01 / Autonomys Network Info</p>
-            <h1>
-              <span className="sr-only">Autonomys </span>
-              {networkName}
-            </h1>
-          </div>
-          <div className="intro-aside">
-            <p>
-              Watch the live space pledged, chain size and block height of
-              Autonomys {networkName} take shape in 3D, then see how your own
-              storage would compare in the sandbox below.
-            </p>
-            <a href="#sandbox" className="text-link">
-              Try the storage sandbox <FiArrowDown />
-            </a>
-          </div>
-        </section>
-        <div className="network-toolbar">
-          <div className="network-picker">
-            <label htmlFor="network">You’re exploring</label>
-            <span className="select-wrap">
-              <select
-                id="network"
-                value={networkId}
-                onChange={(event) =>
-                  router.push(`/space/${event.target.value}`)
-                }
-              >
-                {networks.map((network) => (
-                  <option key={network.id} value={network.id}>
-                    {network.name}
-                  </option>
-                ))}
-              </select>
-              <FiChevronDown aria-hidden="true" />
-            </span>
-          </div>
-          <div className="connection">
-            <span
-              className={`status-dot ${demo || stale || error ? "muted" : ""}`}
-            />
-            <span role="status">{status}</span>
-            {now !== null && updatedMs !== null && (
-              <time
-                className="freshness"
-                dateTime={data?.updatedAt}
-                title={new Date(updatedMs).toLocaleString()}
-              >
-                Updated {formatAge(now - updatedMs)}
-              </time>
-            )}
-            <button
-              className="icon-button"
-              onClick={refresh}
-              disabled={loading || demo}
-              aria-label="Refresh network data"
-            >
-              <FiRefreshCw className={loading && !demo ? "spinning" : ""} />
-            </button>
-          </div>
-          <button
-            className="text-button sample-toggle"
-            onClick={() => setDemo(!demo)}
-          >
-            {demo ? "Return to live data" : "Explore sample data"}
-          </button>
-          <button className="text-button share-link" onClick={copyLink}>
-            {copied ? <FiCheck /> : <FiCopy />}
-            {copied ? "Link copied" : "Copy link"}
-          </button>
-          <span className="sr-only" role="status">
-            {copied ? "Network link copied" : ""}
-          </span>
-        </div>
-        {network?.deprecated && (
+      <NetworkBar
+        networkId={networkId}
+        networks={networks}
+        status={status}
+        live={!!data && !demo && !stale && !error}
+        updatedAt={demo ? undefined : data?.updatedAt}
+        loading={loading}
+        demo={demo}
+        onDemo={setDemo}
+        onRefresh={refresh}
+      >
+        {current?.deprecated && (
           <div className="notice">
             <span>
               {networkName} is deprecated and may not return readings.{" "}
               <Link href="/networks">Compare the active networks</Link>
             </span>
-          </div>
-        )}
-        {copyError && (
-          <div className="notice" role="status">
-            Copy this network URL from your browser’s address bar.
           </div>
         )}
         {error && !demo && (
@@ -287,191 +238,111 @@ export function Observatory({ networkId, networks, initialData }: Props) {
             shared across all networks.
           </div>
         )}
-        <section
-          className="workspace"
-          id="network-explorer"
-          aria-label="Network explorer"
-        >
-          <div className="visual-panel">
-            <div className="visual-heading">
-              <div className="segmented view-switch" aria-label="Scene view">
-                <button
-                  aria-pressed={view === "station"}
-                  onClick={() => {
-                    setView("station");
-                    setSelected(null);
-                  }}
-                >
-                  Network space
-                </button>
-                <button
-                  aria-pressed={view === "storage"}
-                  onClick={() => {
-                    setView("storage");
-                    setSelected(null);
-                  }}
-                >
-                  Storage lab
-                </button>
-              </div>
-              <span className="model-label">{count} symbolic cells</span>
-            </div>
-            <div className="scene-wrap">
-              <SceneLoader
-                view={view}
-                data={data}
-                metric={metric}
-                layout={layout}
-                spread={spread}
-                playing={playing}
-                reducedMotion={reducedMotion}
-                selected={selected}
-                onSelect={setSelected}
-                resetKey={resetKey}
-                contribution={Math.min(capacity, CAPACITY_MAX_TB)}
-              />
-              <div className="scene-caption">
-                <span className="coordinate">
-                  {networkId.toUpperCase()} /{" "}
-                  {view === "station"
-                    ? "NETWORK SPACE"
-                    : layout === "globe"
-                      ? "ORBIT"
-                      : "LATTICE"}
-                </span>
-                <span>Drag to orbit · Scroll or pinch to zoom</span>
-              </div>
-            </div>
-            <div className="scene-controls">
-              {view === "storage" && (
-                <div className="segmented" aria-label="Model arrangement">
-                  <button
-                    aria-pressed={layout === "globe"}
-                    onClick={() => setLayout("globe")}
-                  >
-                    <FiCircle /> Orbit
-                  </button>
-                  <button
-                    aria-pressed={layout === "grid"}
-                    onClick={() => setLayout("grid")}
-                  >
-                    <FiBox /> Lattice
-                  </button>
-                </div>
-              )}
-              <div className="scene-actions">
-                <button
-                  className="icon-button"
-                  aria-label={
-                    playing && !reducedMotion
-                      ? "Pause rotation"
-                      : "Resume rotation"
-                  }
-                  disabled={reducedMotion}
-                  onClick={() => setPlaying(!playing)}
-                >
-                  {playing && !reducedMotion ? <FiPause /> : <FiPlay />}
-                </button>
-                <button
-                  className="icon-button"
-                  aria-label="Reset view"
-                  onClick={() => {
-                    setResetKey((value) => value + 1);
-                    setSpread(15);
-                    setSelected(null);
-                  }}
-                >
-                  <FiRotateCcw />
-                </button>
-              </div>
-              <label className="spread-control" htmlFor="spread">
-                Spread apart
-                <input
-                  id="spread"
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={spread}
-                  onChange={(event) => setSpread(Number(event.target.value))}
-                />
-              </label>
-            </div>
-            <div className="cell-inspector">
-              <span className="cell-swatch" />
-              <div>
-                <strong>
-                  {selected !== null
-                    ? `Cell ${String(selected + 1).padStart(3, "0")}`
-                    : "Every little piece matters"}
-                </strong>
+      </NetworkBar>
+      <main className="film" ref={film}>
+        <div className="film-stage">
+          <p className="ghost" aria-hidden="true">
+            {place}
+          </p>
+          <SceneLoader
+            settings={settings}
+            onSelect={selectCell}
+            onStage={attach}
+          />
+        </div>
+        <div className="film-track">
+          <section className="chapter hero" id="arrive" data-chapter>
+            <div className="chapter-pin">
+              <div className="hero-top">
+                <h1>
+                  Autonomys <span className="sr-only">{place}</span>
+                  {place !== networkName && " Testnet"}
+                </h1>
                 <p>
-                  {selected !== null
-                    ? selectedBytes !== null
-                      ? `Represents ${formatBytes(selectedBytes / count)} of ${info.title.toLowerCase()}. Cells are equal portions, not individual farmers.`
-                      : "A symbolic part of the network. Select a storage metric to see the amount it represents."
-                    : "Tap a cell to inspect its share, or use the button to explore with your keyboard."}
+                  Watch the live space pledged, chain size and block height of
+                  Autonomys {networkName} take shape in 3D, then see how your
+                  own storage would compare.
                 </p>
               </div>
-              <button
-                className="text-button"
-                onClick={() =>
-                  setSelected(selected === null ? 0 : (selected + 1) % count)
-                }
-              >
-                {selected === null ? "Inspect a cell" : "Next cell"}{" "}
-                <FiTarget aria-hidden="true" />
-              </button>
+              <div className="hero-readings">
+                {(["space", "chain", "blocks"] as const).map((key) => (
+                  <a key={key} href={`#${key}`}>
+                    <span>{metrics[key]}</span>
+                    <strong>
+                      <Reading
+                        value={
+                          key === "space"
+                            ? reading?.pledged
+                            : key === "chain"
+                              ? reading?.chain
+                              : height
+                        }
+                        pending={pending}
+                      />
+                    </strong>
+                  </a>
+                ))}
+                <div className="hero-actions">
+                  <a className="button-primary" href="#space">
+                    Start the descent
+                  </a>
+                  <a className="text-button" href="#sandbox">
+                    Compare your storage
+                  </a>
+                </div>
+              </div>
             </div>
-          </div>
-          <aside className="readings" aria-label="Network readings">
-            <div className="reading-header">
-              <p className="eyebrow">02 / At a glance</p>
-              <span>
-                {demo ? "Illustrative snapshot" : "Refreshes every 30s"}
-              </span>
-            </div>
-            <div className="metric-list">
-              {(["space", "chain", "blocks"] as const).map((key) => (
-                <button
-                  key={key}
-                  className={`metric ${metric === key ? "active" : ""}`}
-                  aria-pressed={metric === key}
-                  onClick={() => setMetric(key)}
-                >
-                  <span className="metric-label">
-                    <span className={`metric-dot ${metricInfo[key].color}`} />
-                    {metricInfo[key].title}
-                  </span>
-                  <strong>
-                    {data ? (
-                      key === "space" ? (
-                        data.spacePledged
-                      ) : key === "chain" ? (
-                        data.blockchainSize
-                      ) : (
-                        data.blockHeight.toLocaleString("en-US")
-                      )
-                    ) : pending ? (
-                      <>
-                        <span className="skeleton skeleton-reading" />
-                        <span className="sr-only">Loading</span>
-                      </>
-                    ) : (
-                      "—"
-                    )}
-                  </strong>
-                  <span className="metric-hint">
-                    {key === "space"
-                      ? "Storage committed by farmers"
-                      : key === "chain"
-                        ? "Reported blockchain data size"
-                        : "Latest observed block number"}
-                  </span>
-                </button>
-              ))}
-            </div>
+          </section>
+
+          <Chapter id="space" side="left">
+            <p className="chapter-name">{metrics.space}</p>
+            <strong className="chapter-reading">
+              <Reading value={reading?.pledged} pending={pending} />
+            </strong>
+            <h2>Storage, working together.</h2>
+            {network && <p className="lead in-3d">{markLine(network)}</p>}
+            <p>
+              Disk space committed by farmers to help secure the network.
+            </p>
+            {notes("space", whatIsPledged, whyPledge)}
+          </Chapter>
+
+          <Chapter id="chain" side="right">
+            <p className="chapter-name">{metrics.chain}</p>
+            <strong className="chapter-reading">
+              <Reading value={reading?.chain} pending={pending} />
+            </strong>
+            <h2>A growing shared history.</h2>
+            {network && chain !== null && (
+              <p className="lead in-3d">{jarLine(network)}</p>
+            )}
+            <p>
+              The reported blockchain size.{" "}
+              {!!pledged && !!chain && timesOver(pledged, chain)}
+            </p>
+            {notes("chain", whyLarger)}
+          </Chapter>
+
+          <Chapter id="blocks" side="left">
+            <p className="chapter-name">{metrics.blocks}</p>
+            <strong className="chapter-reading">
+              <Reading value={height} pending={pending} />
+            </strong>
+            <h2>One block at a time.</h2>
+            {reading && (
+              <p className="lead in-3d">
+                These are the latest blocks, each with its number. The green one
+                is the newest.
+              </p>
+            )}
+            <p>
+              A higher reading means the chain has advanced.{" "}
+              <Link href="/learn/block-time" className="inline-link">
+                How block time works
+              </Link>
+            </p>
             <div className="block-trend">
-              <span className="block-trend-label">Observed this visit</span>
+              <span>Observed this visit</span>
               <p>
                 {demo ? (
                   "Sample mode · live observation paused"
@@ -482,188 +353,120 @@ export function Observatory({ networkId, networks, initialData }: Props) {
                 )}
               </p>
             </div>
-            <div className="metric-explainer" aria-live="polite">
-              <h2>{info.label}</h2>
-              <p>{info.description}</p>
-              <Link href={info.guide.href} className="text-link">
-                {info.guide.label} <FiArrowRight aria-hidden="true" />
-              </Link>
-            </div>
-            <p className="reading-time" suppressHydrationWarning>
+            {notes("blocks", fresh)}
+            <p className="fine-print" suppressHydrationWarning>
               {demo
                 ? "Sample values · not a live network reading"
                 : data?.updatedAt
                   ? `Read at ${new Date(data.updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}${stale ? " · may be out of date" : ""}`
                   : "Waiting for a timestamped reading"}
             </p>
-          </aside>
-        </section>
-        <section className="sandbox" id="sandbox">
-          <div className="sandbox-intro">
-            <p className="eyebrow">03 / Make room for you</p>
-            <h2>
-              What could your
-              <br />
-              <em>space do?</em>
-            </h2>
-            <p>
-              Slide a little. Dream a little. See how your spare storage
-              compares with {networkName}.
-            </p>
-            <button className="sandbox-tag" onClick={showInStorageLab}>
-              <span aria-hidden="true" /> See your contribution in the Storage
-              lab <FiArrowUpRight aria-hidden="true" />
-            </button>
-          </div>
-          <div className="sandbox-input">
-            <label htmlFor="capacity">Your storage contribution</label>
-            <div className="capacity-value">
-              <input
-                className="capacity-amount"
-                type="text"
-                inputMode="decimal"
-                autoComplete="off"
-                aria-label="Storage amount"
-                aria-invalid={amountInvalid}
-                aria-describedby={amountInvalid ? "amount-error" : undefined}
-                value={amountText}
-                size={Math.max(2, amountText.length)}
-                onChange={(event) => {
-                  setAmountText(event.target.value);
-                  const terabytes = parseAmount(event.target.value, unit);
-                  setAmountInvalid(terabytes === null);
-                  if (terabytes !== null) setCapacity(terabytes);
-                }}
-                onBlur={() => {
-                  setAmountText(formatAmount(capacity, unit));
-                  setAmountInvalid(false);
-                }}
-              />
-              <span className="select-wrap unit-select">
-                <select
-                  aria-label="Unit"
-                  value={unit}
-                  onChange={(event) => {
-                    const next = event.target.value as CapacityUnit;
-                    setUnit(next);
-                    setAmountText(formatAmount(capacity, next));
-                    setAmountInvalid(false);
-                  }}
-                >
-                  {Object.keys(CAPACITY_UNITS).map((key) => (
-                    <option key={key} value={key}>
-                      {key}
-                    </option>
-                  ))}
-                </select>
-                <FiChevronDown aria-hidden="true" />
-              </span>
-            </div>
-            {amountInvalid && (
-              <p className="amount-error" id="amount-error" role="alert">
-                Enter an amount between 1 GB and 1,000,000 TB.
-              </p>
-            )}
-            <input
-              id="capacity"
-              type="range"
-              min="0"
-              max={CAPACITY_STEPS}
-              step="1"
-              value={positionFromCapacity(capacity)}
-              aria-valuetext={`${formatAmount(capacity, unit)} ${unit}`}
-              onChange={(event) => {
-                let position = Number(event.target.value);
-                // Several positions round to the same TB; keep stepping in the
-                // same direction so arrow keys always change the value.
-                const direction = Math.sign(
-                  position - positionFromCapacity(capacity),
-                );
-                while (
-                  direction !== 0 &&
-                  capacityFromPosition(position) === capacity &&
-                  position > 0 &&
-                  position < CAPACITY_STEPS
-                )
-                  position += direction;
-                setCapacityInTB(capacityFromPosition(position));
-              }}
-            />
-            <div className="range-labels">
-              <span>1 TB</span>
-              <span>32 TB</span>
-              <span>1,024 TB</span>
-            </div>
-            <div className="presets">
-              {[1, 10, 100, 1000].map((value) => (
-                <button
-                  key={value}
-                  aria-pressed={capacity === value}
-                  onClick={() => setCapacityInTB(value)}
-                >
-                  {value.toLocaleString("en-US")} TB
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="sandbox-result" aria-live="polite">
-            <span>Share after adding your storage</span>
-            <strong>
-              {share !== null ? (
-                formatShare(share)
-              ) : pending ? (
-                <>
-                  <span className="skeleton skeleton-reading" />
-                  <span className="sr-only">Loading</span>
-                </>
-              ) : (
-                "—"
+          </Chapter>
+
+          <Chapter id="sandbox" side="right">
+            <h2 className="big">What could your space do?</h2>
+            {withYours && <p className="in-3d">{planetLine(withYours)}</p>}
+            <ContributionInput capacity={capacity} onChange={setCapacity} />
+            <div className="sandbox-result" aria-live="polite">
+              <span>Share after adding your storage</span>
+              <strong>
+                <Reading
+                  value={share !== null ? formatShare(share) : undefined}
+                  pending={pending}
+                />
+              </strong>
+              {share !== null && (
+                <p className="share-ratio">
+                  {formatOneIn(share)
+                    ? `About ${formatOneIn(share)} of the network’s space.`
+                    : "Most of the network’s space."}
+                </p>
               )}
-            </strong>
-            {share !== null && (
-              <p className="share-ratio">
-                {formatOneIn(share)
-                  ? `About ${formatOneIn(share)} of the network’s space.`
-                  : "Most of the network’s space."}
+              <p>
+                {share !== null
+                  ? `Your ${formatBytes(contribution)} + ${data?.spacePledged} currently pledged.`
+                  : pending
+                    ? "Waiting for the network’s space pledged…"
+                    : "Connect to a network or choose sample data to calculate your share."}
               </p>
-            )}
-            <p>
-              {share !== null
-                ? `Your ${formatBytes(capacity * 1e12)} + ${data?.spacePledged} currently pledged.`
-                : pending
-                  ? "Waiting for the network’s space pledged…"
-                  : "Connect to a network or choose sample data to calculate your share."}
-            </p>
-            <small>
+            </div>
+            {flyButton}
+            <p className="fine-print">
               Storage comparison only, not a reward estimate. Uses decimal TB (1
-              TB = 1,000 GB). The satellite is enlarged for visibility.
-            </small>
+              TB = 1,000 GB).
+            </p>
+          </Chapter>
+
+          <Chapter id="place" side="left">
+            <h2 className="big">There’s your place in it</h2>
+            <p className="lead">
+              {withYours
+                ? placeLine(withYours)
+                : "Connect to a network or choose sample data to find your place."}
+            </p>
+            <p className="in-3d">
+              Seen from above, the ring and everything it holds draw the AI3
+              Info logo.
+            </p>
+            {flyButton}
             <Link href="/calculator" className="text-link">
               Open the farming calculator <FiArrowRight aria-hidden="true" />
             </Link>
-          </div>
-        </section>
-        <section className="field-notes">
-          <div>
-            <p className="eyebrow">04 / Field notes</p>
-            <h2>
-              A network made of
-              <br />
-              many contributions.
-            </h2>
-          </div>
-          <div className="learn-notes">
-            {fieldNotes(count).map(({ question, answer, link }) => (
-              <details key={question}>
-                <summary>{question}</summary>
-                <p>{answer}</p>
-                <Link href={link.href} className="text-link">
-                  {link.label} <FiArrowRight aria-hidden="true" />
-                </Link>
-              </details>
+            <button
+              className="text-link"
+              onClick={() => {
+                changeModel({ view: "storage", selected: null });
+                document.getElementById("explore")?.scrollIntoView();
+              }}
+            >
+              See your contribution in the Storage lab{" "}
+              <FiArrowUpRight aria-hidden="true" />
+            </button>
+            <p className="fine-print">
+              In the lab, the green satellite is you. It is enlarged for
+              visibility.
+            </p>
+          </Chapter>
+
+          <section className="chapter free" id="explore" data-chapter>
+            <div className="chapter-pin">
+              <div className="free-top">
+                <h2>The model is yours</h2>
+                <p className="in-3d">
+                  Drag to orbit. Scrolling keeps moving the page.
+                </p>
+              </div>
+              <div className="model-dock">
+                <ModelControls
+                  settings={settings}
+                  count={count}
+                  metrics={metrics}
+                  onChange={changeModel}
+                  onReset={() => {
+                    changeModel({ spread: 15, selected: null });
+                    stage.current?.resetView();
+                  }}
+                  onZoom={(factor) => stage.current?.zoom(factor)}
+                />
+                <FieldNote note={look} group="explore" />
+              </div>
+            </div>
+          </section>
+        </div>
+        <nav className="rail" aria-label="Chapters">
+          <ol>
+            {chapters.map(({ id, label }) => (
+              <li key={id}>
+                <a
+                  href={`#${id}`}
+                  aria-current={chapter === id ? "step" : undefined}
+                >
+                  <span>{label}</span>
+                </a>
+              </li>
             ))}
-          </div>
-        </section>
+          </ol>
+        </nav>
       </main>
       <Footer />
     </div>
