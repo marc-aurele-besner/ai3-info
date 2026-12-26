@@ -6,6 +6,8 @@ A scroll-driven view of the Autonomys Network. The root URL opens Mainnet. As yo
 
 ![Network page on a desktop, using clearly labeled sample data](docs/observatory-desktop.png)
 
+![Mainnet’s weekly history standing on the ring, one column of cubes per week](docs/weekly-history.png)
+
 [Mobile preview](docs/observatory-mobile.png)
 
 ## Explore
