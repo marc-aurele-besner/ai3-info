@@ -19,7 +19,13 @@ import {
 
 // Amounts here run to 20 digits and more, so the fields use a smaller size
 // than the farming calculator and long results may wrap.
-const fieldStyle = { fontSize: 28, letterSpacing: "-0.02em", width: "100%" };
+const fieldStyle = {
+  fontSize: 28,
+  letterSpacing: "-0.02em",
+  width: "100%",
+  // Draws the calendar button of the date field in a light color.
+  colorScheme: "dark",
+};
 const resultStyle = { fontSize: 20, overflowWrap: "anywhere" } as const;
 
 function Field({
@@ -48,7 +54,8 @@ function Field({
         <input
           id={id}
           className="capacity-amount"
-          style={fieldStyle}
+          // The date and its AM or PM must fit on a phone.
+          style={type === "text" ? fieldStyle : { ...fieldStyle, fontSize: 20 }}
           type={type}
           inputMode={inputMode}
           autoComplete="off"
