@@ -3,8 +3,16 @@ import { HistoryChart } from "@/components/HistoryChart";
 import { Blocks } from "@/components/RichText";
 import { githubUrl, pageMetadata, url } from "@/constants/metadata";
 import { getPage } from "@/constants/pages";
+import { TARGET_BLOCK_SECONDS } from "@/constants/protocol";
 import { peakSample } from "@/content/guides";
 import { sources } from "@/content/sources";
+import {
+  afterRampUp,
+  changeSince,
+  formatChange,
+  largestMoves,
+  yearSummaries,
+} from "@/utils/insights";
 import { formatDate, mainnetHistory } from "@/utils/reading";
 import { formatBytes } from "@/utils/storage";
 
@@ -24,6 +32,37 @@ const monthly = mainnetHistory
       sample.date.slice(0, 7) !== mainnetHistory[index - 1]?.date.slice(0, 7),
   )
   .reverse();
+
+const recent: [string, number][] = [
+  ["1 week earlier", 1],
+  ["4 weeks earlier", 4],
+  ["1 year earlier", 52],
+];
+const recentRows = recent.flatMap(([label, weeks]) => {
+  const change = changeSince(mainnetHistory, weeks);
+  return change
+    ? [
+        [
+          `${label}, ${formatDate(change.from.date)}`,
+          unbroken(formatBytes(pledged(change.from))),
+          formatChange(change.pledgedPercent),
+          unbroken(formatBytes(size(change.from))),
+          `+${unbroken(formatBytes(change.chainAddedBytes))}`,
+        ],
+      ]
+    : [];
+});
+
+const years = yearSummaries(mainnetHistory);
+const range = (from: typeof first, to: typeof first) =>
+  `${unbroken(formatBytes(pledged(from)))} to ${unbroken(formatBytes(pledged(to)))}`;
+
+const { rises, falls } = largestMoves(mainnetHistory, 3);
+const moves = [...rises, ...falls].sort((a, b) =>
+  a.to.date.localeCompare(b.to.date),
+);
+const settled = afterRampUp(mainnetHistory)[0];
+const blocksPerWeek = (7 * 86400) / TARGET_BLOCK_SECONDS;
 
 export default function HistoryPage() {
   const drop = (1 - pledged(last) / pledged(peakSample)) * 100;
@@ -66,6 +105,36 @@ export default function HistoryPage() {
         },
       ]}
     >
+      <section aria-labelledby="recent">
+        <h2 id="recent">What changed recently?</h2>
+        <Blocks
+          blocks={[
+            {
+              table: {
+                caption: "The latest weekly reading compared with earlier ones",
+                head: [
+                  "Reading",
+                  "Space pledged",
+                  "Change since then",
+                  "Chain size",
+                  "Added since then",
+                ],
+                rows: [
+                  [
+                    `Latest, ${formatDate(last.date)}`,
+                    unbroken(formatBytes(pledged(last))),
+                    "",
+                    unbroken(formatBytes(size(last))),
+                    "",
+                  ],
+                  ...recentRows,
+                ],
+              },
+            },
+            "These are weekly readings. The chain size only grows, because archived history is never removed. For the newest reading of space pledged, open the [mainnet page](/space/mainnet).",
+          ]}
+        />
+      </section>
       <section aria-labelledby="space-pledged">
         <h2 id="space-pledged">Space pledged by week</h2>
         <HistoryChart
@@ -93,6 +162,56 @@ export default function HistoryPage() {
         <Blocks
           blocks={[
             "This is archived history, including recovery data. The original blocks take up half of it. See [what the chain size counts](/learn/blockchain-size).",
+          ]}
+        />
+      </section>
+      <section aria-labelledby="years">
+        <h2 id="years">How did each year go?</h2>
+        <Blocks
+          blocks={[
+            {
+              table: {
+                caption: "Space pledged and chain growth by calendar year",
+                head: [
+                  "Year",
+                  "First to last reading",
+                  "Change",
+                  "Highest",
+                  "Lowest",
+                  "Chain growth",
+                ],
+                rows: years.map((year) => [
+                  year.year,
+                  range(year.first, year.last),
+                  formatChange(year.pledgedPercent),
+                  unbroken(formatBytes(pledged(year.high))),
+                  unbroken(formatBytes(pledged(year.low))),
+                  unbroken(formatBytes(year.chainAddedBytes)),
+                ]),
+              },
+            },
+            `The ${years[0].year} row starts with our first reading on ${formatDate(first.date)}, soon after launch, when space pledged was still rising every week. The ${years[years.length - 1].year} row ends with the latest reading on ${formatDate(last.date)}.`,
+          ]}
+        />
+      </section>
+      <section aria-labelledby="moves">
+        <h2 id="moves">Which weeks moved the most?</h2>
+        <Blocks
+          blocks={[
+            {
+              table: {
+                caption: "Largest weekly rises and falls in space pledged",
+                head: ["Week ending", "Change", "Space pledged", "Blocks"],
+                rows: moves.map((move) => [
+                  formatDate(move.to.date),
+                  formatChange(move.percent),
+                  range(move.from, move.to),
+                  move.blocks.toLocaleString("en-US"),
+                ]),
+              },
+            },
+            `A sharp fall does not prove that farmers left. The estimate follows the farming difficulty, and the difficulty also drops when blocks arrive slowly. At the 6-second target a week has ${blocksPerWeek.toLocaleString("en-US")} blocks, so compare the last column with that. The data cannot tell you the cause of a move, but a level that holds for several weeks says more than one reading.`,
+            `A fall of 50% takes a rise of 100% to undo, so rises look larger than falls. The table leaves out the weeks before ${formatDate(settled.date)}, when every reading was higher than the one before.`,
           ]}
         />
       </section>
