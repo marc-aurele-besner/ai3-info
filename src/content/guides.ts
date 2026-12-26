@@ -10,6 +10,12 @@ import {
   type Reading,
 } from "@/utils/reading";
 import { formatBytes } from "@/utils/storage";
+import { autoDrive } from "./articles/auto-drive";
+import { autoEvm } from "./articles/auto-evm";
+import { farmingProblems } from "./articles/farming-problems";
+import { farmingRewards } from "./articles/farming-rewards";
+import { storageNetworks } from "./articles/storage-networks";
+import { wallets } from "./articles/wallets";
 import { sources } from "./sources";
 import type { Article } from "./types";
 
@@ -56,7 +62,7 @@ export const guides: Record<string, (reading: Reading) => Article> = {
         id: "what-is-ai3",
         heading: "What is AI3?",
         body: [
-          "AI3 is the native token of the Autonomys Network. Farmers receive it for producing blocks and votes, and users spend it on transaction and storage fees. One AI3 divides into 10^18 units called Shannons. Testnets use a separate token, tAI3, for testing.",
+          "AI3 is the native token of the Autonomys Network. Farmers receive it for producing blocks and votes, and users spend it on transaction and storage fees. One AI3 divides into 10^18 units called Shannons. The [supply page](/supply) shows how many AI3 exist. Testnets use a separate token, tAI3, for testing.",
           "“AI3” also appears in “AI3.0”, the project’s name for decentralized, human-centric AI. AI3.info, this website, is a network explorer. It is not the token or the official project site, which is [autonomys.xyz](https://autonomys.xyz).",
         ],
       },
@@ -83,12 +89,12 @@ export const guides: Record<string, (reading: Reading) => Article> = {
                 [
                   "Operator",
                   "Compute and staked AI3",
-                  "Executes transactions on domains such as Auto EVM.",
+                  "Executes transactions on domains such as [Auto EVM](/learn/auto-evm).",
                 ],
                 [
                   "Nominator",
                   "Staked AI3",
-                  "Backs an operator’s stake in exchange for part of its fees.",
+                  "Backs an operator’s stake in exchange for part of its fees. See [AI3 staking](/staking).",
                 ],
               ],
             },
@@ -176,7 +182,7 @@ export const guides: Record<string, (reading: Reading) => Article> = {
           heading: "Is space pledged the same as data stored?",
           body: [
             `No. The archived history is ${formatBytes(reading.blockchainSizeBytes)} (${count(segments)} segments), far less than the space pledged. Farmers fill their disks with many encoded copies of the same history. Dividing one by the other gives about ${count(Number(copies.toPrecision(3)))} copies of each piece on average.`,
-            "The protocol’s fee formula assumes a minimum of 50 copies. See [how big the blockchain is](/learn/blockchain-size) for what the history includes.",
+            "The protocol’s fee formula assumes a minimum of 25 copies when it sets [what storage costs](/storage-cost). See [how big the blockchain is](/learn/blockchain-size) for what the history includes.",
           ],
         },
         {
@@ -196,11 +202,17 @@ export const guides: Record<string, (reading: Reading) => Article> = {
           id: "units",
           heading: "TB or TiB: which units does this site use?",
           body: [
-            "This site shows decimal units: 1 TB is 1,000 GB and 1 PB is 1,000 TB. Farming software often uses binary units, where 1 TiB is about 1.0995 TB. The same network reads as 5.72 PB or 5.08 PiB, so check the unit before comparing two sources.",
+            "This site shows decimal units: 1 TB is 1,000 GB and 1 PB is 1,000 TB. Farming software often uses binary units, where 1 TiB is about 1.0995 TB. The same network reads as 5.72 PB or 5.08 PiB, so check the unit before comparing two sources. The [converter](/convert) switches between them.",
           ],
         },
       ],
-      sources: [sources.farming, sources.plotting, sources.rewards, sources.sdk],
+      sources: [
+        sources.farming,
+        sources.plotting,
+        sources.rewards,
+        sources.sdk,
+        sources.chain,
+      ],
     };
   },
 
@@ -257,7 +269,7 @@ export const guides: Record<string, (reading: Reading) => Article> = {
               ],
             },
           },
-          "The main difference from proof of capacity is what fills the disk. PoAS farmers store useful data, so the incentive to farm is also an incentive to keep the chain’s history available.",
+          "The main difference from proof of capacity is what fills the disk. PoAS farmers store useful data, so the incentive to farm is also an incentive to keep the chain’s history available. For what users of each network can do, see [Autonomys compared with Filecoin, Arweave and Chia](/learn/storage-networks).",
         ],
       },
       {
@@ -357,7 +369,7 @@ export const guides: Record<string, (reading: Reading) => Article> = {
         body: [
           {
             steps: [
-              "Create a wallet with a Substrate address. This is where rewards arrive. Keep the recovery phrase offline and never share it.",
+              "Create a wallet with a Substrate address ([which wallets fit](/learn/wallets)). This is where rewards arrive. Keep the recovery phrase offline and never share it.",
               "Download Space Acres from the [official installation guide](https://docs.autonomys.xyz/farming/space-acres/install).",
               "Choose a folder for the node, enter your reward address, then choose a folder and size for your farm.",
               "Forward ports 30333 and 30433 on your router so other nodes can reach yours.",
@@ -365,6 +377,7 @@ export const guides: Record<string, (reading: Reading) => Article> = {
               "Leave the computer running. When plotting ends, CPU use drops and the dashboard shows rewards and the estimated time until the next one.",
             ],
           },
+          "If the farm has no peers, will not sync or shows no rewards, see [how to fix common farming problems](/learn/farming-problems).",
         ],
       },
       {
@@ -372,7 +385,7 @@ export const guides: Record<string, (reading: Reading) => Article> = {
         heading: "How often does a farm win?",
         body: [
           "Wins are random, but the average follows your share of the network. A block carries one block reward and about nine vote rewards, so there are around ten chances to win every 6 seconds across all farmers.",
-          `With ${formatBytes(reading.spacePledgedBytes)} pledged (${formatDate(reading.asOf)}), you can estimate your average time between wins in the [farming calculator](/calculator). It does not predict the AI3 amount: the protocol reduces rewards over time, and block rewards also depend on demand for block space.`,
+          `With ${formatBytes(reading.spacePledgedBytes)} pledged (${formatDate(reading.asOf)}), you can estimate your average time between wins in the [farming calculator](/calculator). It does not predict the AI3 amount: the protocol reduces rewards over time, and block rewards also depend on demand for block space. See [how farming rewards work](/learn/farming-rewards).`,
         ],
       },
       {
@@ -426,7 +439,7 @@ export const guides: Record<string, (reading: Reading) => Article> = {
           heading: "How fast is it growing?",
           body: [
             `It grew by ${formatBytes(growth)} between ${formatDate(yearAgo.date)} and ${formatDate(last.date)}. On ${formatDate(first.date)}, soon after launch, it was ${formatBytes(Number(first.blockchainSizeBytes))}, because the network was seeded with useful data at genesis.`,
-            "Growth depends on how much data people write to the chain, so it is not steady. The [history page](/history) has the full series.",
+            "Growth depends on how much data people write to the chain, for example by [storing files with Auto Drive](/learn/auto-drive), so it is not steady. The [history page](/history) has the full series.",
           ],
         },
         {
@@ -493,7 +506,7 @@ export const guides: Record<string, (reading: Reading) => Article> = {
               ],
             },
           },
-          "The era matters most when you read [space pledged](/learn/space-pledged), because that estimate only changes when an era ends.",
+          "The era matters most when you read [space pledged](/learn/space-pledged), because that estimate only changes when an era ends. To turn any block number into a date, use the [block converter](/convert).",
         ],
       },
       {
@@ -530,4 +543,11 @@ export const guides: Record<string, (reading: Reading) => Article> = {
       sources.chain,
     ],
   }),
+
+  "/learn/farming-rewards": farmingRewards,
+  "/learn/farming-problems": farmingProblems,
+  "/learn/auto-drive": autoDrive,
+  "/learn/auto-evm": autoEvm,
+  "/learn/wallets": wallets,
+  "/learn/storage-networks": storageNetworks,
 };

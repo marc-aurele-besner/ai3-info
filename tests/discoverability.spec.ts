@@ -8,6 +8,7 @@ import {
   sectorsIn,
 } from "../src/utils/farming";
 import { formatBytes } from "../src/utils/storage";
+import economy from "../src/data/mainnet-economy.json";
 import history from "../src/data/mainnet-history.json";
 
 const paths = ["/space/mainnet", "/space/chronos", ...pages.map((p) => p.path)];
@@ -113,6 +114,14 @@ test("machine-readable files match the pages", async ({ request }) => {
   const csv = await (await request.get("/data/mainnet-history.csv")).text();
   expect(csv.trim().split("\n")).toHaveLength(history.length + 1);
 
+  expect(await (await request.get("/data/mainnet-economy.json")).json()).toEqual(
+    economy,
+  );
+  const economyCsv = await (
+    await request.get("/data/mainnet-economy.csv")
+  ).text();
+  expect(economyCsv.trim().split("\n")).toHaveLength(economy.length + 1);
+
   for (const { path } of pages) {
     const image = await request.get(`/og${path}`);
     expect(image.headers()["content-type"], path).toBe("image/png");
@@ -131,6 +140,31 @@ test("history samples are weekly, ordered and complete", () => {
     );
     expect(Number(sample.spacePledgedBytes)).toBeGreaterThan(0);
   }
+});
+
+test("economy samples line up with the history and the on-chain fee formula", () => {
+  expect(economy.map(({ date, block }) => [date, block])).toEqual(
+    history.map(({ date, block }) => [date, block]),
+  );
+  economy.forEach((sample, i) => {
+    const consensus = Number(sample.consensusSupply);
+    const total = consensus + Number(sample.domainSupply);
+    // 650M AI3 at genesis and 350M for rewards: never more than 1 billion.
+    expect(
+      (total + Number(sample.remainingRewards)) / 1e27,
+      sample.date,
+    ).toBeLessThanOrEqual(1 + 1e-9);
+    // Until August 2026 the protocol left out tokens held on domains.
+    const supply = sample.date < "2026-08-03" ? consensus : total;
+    const fee =
+      supply /
+      (Number(history[i].spacePledgedBytes) / 25 -
+        Number(history[i].blockchainSizeBytes));
+    expect(fee / Number(sample.byteFee), sample.date).toBeCloseTo(1, 3);
+    if (sample.staked === null) return;
+    expect(Number(sample.staked)).toBeLessThan(total);
+    expect(sample.operators).toBeGreaterThan(0);
+  });
 });
 
 test("guide figures and farming estimates follow the protocol constants", () => {

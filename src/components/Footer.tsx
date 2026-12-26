@@ -14,9 +14,15 @@ const groups = [
       { path: "/space/mainnet", label: "Autonomys Mainnet" },
       { path: "/space/chronos", label: "Autonomys Chronos Testnet" },
       ...pages.filter(({ path }) =>
-        ["/networks", "/history", "/calculator"].includes(path),
+        ["/networks", "/history", "/supply", "/staking"].includes(path),
       ),
     ],
+  },
+  {
+    heading: "Tools",
+    links: pages.filter(({ path }) =>
+      ["/calculator", "/storage-cost", "/convert"].includes(path),
+    ),
   },
   { heading: "Learn", links: guidePages },
   {

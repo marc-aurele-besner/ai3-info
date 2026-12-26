@@ -55,6 +55,14 @@ export default function DevelopersPage() {
                     "`/data/mainnet-history.csv`",
                     "Weekly mainnet history as CSV",
                   ],
+                  [
+                    "`/data/mainnet-economy.json`",
+                    "Weekly [AI3 supply](/supply), [storage fee](/storage-cost) and [stake](/staking) as JSON",
+                  ],
+                  [
+                    "`/data/mainnet-economy.csv`",
+                    "The same weekly economy data as CSV",
+                  ],
                   ["`/openapi.json`", "OpenAPI 3.1 description of this API"],
                 ],
               },
@@ -111,6 +119,7 @@ export default function DevelopersPage() {
                 ],
               },
             },
+            "The economy files hold token amounts in whole Shannons, where 1 AI3 is 10^18 Shannons. The [converter](/convert) does the math for a single value. Staking fields are null in the weeks before Auto EVM launched.",
             "Byte values are strings because space pledged can exceed the largest whole number JavaScript stores exactly. Parse them with `BigInt`.",
           ]}
         />

@@ -42,6 +42,11 @@ export default function AboutPage() {
                     "The same values at one block per week",
                     "Added in batches. [See the history](/history).",
                   ],
+                  [
+                    "Supply, stake and storage fee",
+                    "Token, staking and fee state at the same weekly blocks",
+                    "See [supply](/supply), [staking](/staking) and [storage cost](/storage-cost).",
+                  ],
                 ],
               },
             },

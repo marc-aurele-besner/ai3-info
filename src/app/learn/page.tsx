@@ -7,12 +7,27 @@ export const metadata = pageMetadata("/learn");
 const guides = [
   "/learn/autonomys-network",
   "/learn/proof-of-archival-storage",
+  "/learn/storage-networks",
 ];
-const farming = ["/learn/farming", "/calculator"];
+const farming = [
+  "/learn/farming",
+  "/learn/farming-rewards",
+  "/learn/farming-problems",
+  "/calculator",
+];
+const use = [
+  "/learn/wallets",
+  "/learn/auto-evm",
+  "/learn/auto-drive",
+  "/staking",
+  "/storage-cost",
+];
 const numbers = [
   "/learn/space-pledged",
   "/learn/blockchain-size",
   "/learn/block-time",
+  "/supply",
+  "/convert",
 ];
 
 export default function LearnPage() {
@@ -35,6 +50,7 @@ export default function LearnPage() {
     >
       <PageCards heading="Start here" paths={guides} />
       <PageCards heading="Farm with your own disk" paths={farming} />
+      <PageCards heading="Use AI3 and the network" paths={use} />
       <PageCards heading="Understand the numbers" paths={numbers} />
     </ContentPage>
   );

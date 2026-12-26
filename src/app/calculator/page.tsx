@@ -90,7 +90,7 @@ export default async function CalculatorPage() {
                 "**Time between wins** = 6 seconds ÷ (10 × your share).",
               ],
             },
-            "The 10 is one block plus the nine votes the protocol expects with it. Both pay the farmer. The network space comes from the latest reading of [space pledged](/learn/space-pledged).",
+            "The 10 is one block plus the nine votes the protocol expects with it. Both pay the farmer. For the amounts, see [how farming rewards work](/learn/farming-rewards). The network space comes from the latest reading of [space pledged](/learn/space-pledged).",
           ]}
         />
       </section>
@@ -107,6 +107,7 @@ export default async function CalculatorPage() {
                 "The network changes. If more space joins, your share shrinks.",
               ],
             },
+            "If your farm never wins, or stops winning, look up the symptom in [common farming problems](/learn/farming-problems).",
             "Ready to try it? Read [how to farm AI3](/learn/farming) for the hardware requirements and setup steps.",
           ]}
         />
