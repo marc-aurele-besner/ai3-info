@@ -20,6 +20,15 @@ An interactive space explorer for the Autonomys community, retaining the origina
 
 The original scene loads the existing local GLB models and SVG logo, with a locally served font for its curved readings. The optional Storage lab uses procedural geometry. Both views use instancing, a capped pixel ratio, and on-demand rendering. Automatic rotation stops when paused, offscreen, in a hidden tab, or when reduced motion is requested.
 
+## Pages for search engines and AI assistants
+
+- `/networks`, `/history`, `/calculator`, `/learn`, `/glossary`, `/developers` and `/about` are server-rendered text pages. `src/constants/pages.ts` lists them and feeds the sitemap, footer, `/llms.txt`, share images and metadata.
+- Guide text lives in `src/content/` as data, so the HTML pages and `/llms-full.txt` always match. Every guide lists its sources.
+- `/history` uses `src/data/mainnet-history.json`: one mainnet sample per week, read from historical chain state. Run `npm run history:update` to add the missing weeks. Set the page’s `updated` date in `pages.ts` when you commit new data.
+- Networks the SDK marks as deprecated keep their page but are `noindex` and left out of the sitemap.
+- `tests/discoverability.spec.ts` fails when a page loses its title, canonical, H1, structured data or inbound links, when it is hidden without JavaScript, or when the sitemap drifts.
+- `.discoverability/` records which page owns which search intent, and what to build next.
+
 ## Development
 
 Use Node.js 20.9+ and npm.
@@ -65,6 +74,7 @@ TypeScript 7 provides the `tsc` executable via `@typescript/native`. The `typesc
 - `src/components/NetworkModels.tsx`: the original ring, glass cube, logo, curved readings, and lighting, with interactive core cubes.
 - `src/utils/useNetworkData.ts`: abortable polling, retries, and session observations.
 - `src/utils/storage.ts`: decimal storage formatting and contribution calculations.
+- `src/utils/reading.ts`: the dated mainnet reading quoted by guides, with the last weekly sample as fallback.
 - `src/app/api/data/[networkId]/route.ts`: SDK reads and optional KV fallback. Responses preserve formatted values and add raw byte strings, a reading timestamp, and a fallback-cache flag. Older cached payloads remain supported.
 
 The sandbox computes `added bytes / (pledged bytes + added bytes) × 100`. Raw byte strings avoid using rounded display values where possible; older cache entries fall back to parsing their decimal units. Numbers are approximate capacity comparisons, not exact byte accounting.
@@ -76,6 +86,6 @@ npm run build
 npm start
 ```
 
-The application is configured for Vercel and includes robots, sitemap, and Open Graph image routes. See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute.
+The application is configured for Vercel and includes robots, sitemap, llms.txt, OpenAPI, and Open Graph image routes. See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute.
 
 [MIT license](LICENSE) · Built by [Marc-Aurèle Besner](https://github.com/marc-aurele-besner).

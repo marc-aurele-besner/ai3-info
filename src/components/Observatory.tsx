@@ -2,10 +2,12 @@
 
 import { Footer } from "./Footer";
 import { SiteHeader } from "./SiteHeader";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   FiArrowDown,
+  FiArrowRight,
   FiArrowUpRight,
   FiBox,
   FiCheck,
@@ -23,7 +25,7 @@ import { BlockSparkline } from "./BlockSparkline";
 import { formatAge, useNow, usePrefersReducedMotion } from "@/utils/hooks";
 import { useNetworkData } from "@/utils/useNetworkData";
 import type { ApiData } from "@/utils/api";
-import { farmingDocsUrl, fieldNotes } from "@/constants/faq";
+import { fieldNotes } from "@/constants/faq";
 import {
   CAPACITY_MAX_TB,
   CAPACITY_STEPS,
@@ -43,7 +45,7 @@ import {
 
 type Props = {
   networkId: string;
-  networks: { id: string; name: string }[];
+  networks: { id: string; name: string; deprecated: boolean }[];
   /** Last stored reading, rendered on the server so crawlers see real numbers. */
   initialData?: ApiData | null;
 };
@@ -54,6 +56,7 @@ const metricInfo = {
     description:
       "Disk space committed by farmers to help secure the network. Each block in this model represents an equal share of the total pledged space.",
     color: "terracotta",
+    guide: { href: "/learn/space-pledged", label: "How it is measured" },
   },
   chain: {
     title: "Chain size",
@@ -61,6 +64,7 @@ const metricInfo = {
     description:
       "The reported blockchain size. Each block in this model represents an equal share of that data, not a physical disk or an individual farmer.",
     color: "sage",
+    guide: { href: "/learn/blockchain-size", label: "What it counts" },
   },
   blocks: {
     title: "Block height",
@@ -68,6 +72,7 @@ const metricInfo = {
     description:
       "The latest block number reported by the network. A higher reading means the chain has advanced. The sculpture is symbolic, not a map of individual blocks.",
     color: "ink",
+    guide: { href: "/learn/block-time", label: "How block time works" },
   },
 } as const;
 
@@ -120,8 +125,8 @@ export function Observatory({ networkId, networks, initialData }: Props) {
       data.cached ||
       !data.updatedAt ||
       Date.now() - Date.parse(data.updatedAt) > 120000);
-  const networkName =
-    networks.find((network) => network.id === networkId)?.name ?? networkId;
+  const network = networks.find(({ id }) => id === networkId);
+  const networkName = network?.name ?? networkId;
   const status = demo
     ? "Sample data"
     : error
@@ -248,6 +253,14 @@ export function Observatory({ networkId, networks, initialData }: Props) {
             {copied ? "Network link copied" : ""}
           </span>
         </div>
+        {network?.deprecated && (
+          <div className="notice">
+            <span>
+              {networkName} is deprecated and may not return readings.{" "}
+              <Link href="/networks">Compare the active networks</Link>
+            </span>
+          </div>
+        )}
         {copyError && (
           <div className="notice" role="status">
             Copy this network URL from your browser’s address bar.
@@ -472,6 +485,9 @@ export function Observatory({ networkId, networks, initialData }: Props) {
             <div className="metric-explainer" aria-live="polite">
               <h2>{info.label}</h2>
               <p>{info.description}</p>
+              <Link href={info.guide.href} className="text-link">
+                {info.guide.label} <FiArrowRight aria-hidden="true" />
+              </Link>
             </div>
             <p className="reading-time" suppressHydrationWarning>
               {demo
@@ -622,6 +638,9 @@ export function Observatory({ networkId, networks, initialData }: Props) {
               Storage comparison only, not a reward estimate. Uses decimal TB (1
               TB = 1,000 GB). The satellite is enlarged for visibility.
             </small>
+            <Link href="/calculator" className="text-link">
+              Open the farming calculator <FiArrowRight aria-hidden="true" />
+            </Link>
           </div>
         </section>
         <section className="field-notes">
@@ -634,20 +653,13 @@ export function Observatory({ networkId, networks, initialData }: Props) {
             </h2>
           </div>
           <div className="learn-notes">
-            {fieldNotes(count).map(({ question, answer }) => (
+            {fieldNotes(count).map(({ question, answer, link }) => (
               <details key={question}>
                 <summary>{question}</summary>
                 <p>{answer}</p>
-                {question === "Why pledge storage?" && (
-                  <a
-                    href={farmingDocsUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-link"
-                  >
-                    Read the farming documentation <FiArrowUpRight />
-                  </a>
-                )}
+                <Link href={link.href} className="text-link">
+                  {link.label} <FiArrowRight aria-hidden="true" />
+                </Link>
               </details>
             ))}
           </div>

@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import { getPage, published, type SitePage } from "./pages";
 
 // The apex domain (ai3.info) permanently redirects to www, so production
 // canonicals, the sitemap and Open Graph URLs must use the www origin.
@@ -37,7 +38,7 @@ const keywords = [
   "Chronos testnet",
   "Taurus testnet",
 ];
-const author = {
+export const author = {
   name: "Marc-Aurèle Besner",
   url: "https://marcaureleb.com",
 };
@@ -107,7 +108,36 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
 };
 
-export type NetworkSummary = { id: string; name: string };
+/** Metadata for a page listed in pages.ts. */
+export function pageMetadata(path: string): Metadata {
+  const { title, heading, description } = getPage(path);
+  const pageUrl = `${url}${path}`;
+  const image = {
+    ...images,
+    url: `${url}/og${path}`,
+    secureUrl: `${url}/og${path}`,
+    alt: `${heading} · ${siteName}`,
+  };
+  return {
+    title,
+    description,
+    alternates: { ...metadata.alternates, canonical: pageUrl },
+    openGraph: {
+      ...metadata.openGraph,
+      title,
+      description,
+      url: pageUrl,
+      images: image,
+    },
+    twitter: { ...metadata.twitter, title, description, images: image },
+  };
+}
+
+export type NetworkSummary = {
+  id: string;
+  name: string;
+  deprecated?: boolean;
+};
 
 /** "Mainnet", "Chronos Testnet", … — reads better in titles than "Testnet - Chronos". */
 export const networkLabel = ({ id, name }: NetworkSummary) => {
@@ -116,10 +146,36 @@ export const networkLabel = ({ id, name }: NetworkSummary) => {
 };
 
 export const networkTitle = (network: NetworkSummary) =>
-  `Autonomys ${networkLabel(network)} Space Pledged & Stats`;
+  network.deprecated
+    ? `Autonomys ${networkLabel(network)} (Deprecated)`
+    : `Autonomys ${networkLabel(network)} Space Pledged & Stats`;
 
 export const networkDescription = (network: NetworkSummary) =>
-  `Live Autonomys ${networkLabel(network)} stats: space pledged by farmers, blockchain size and block height. Explore them in 3D and compare your own storage.`;
+  network.deprecated
+    ? `Autonomys ${networkLabel(network)} is deprecated and may not return readings. See Mainnet or the Chronos testnet for current network stats.`
+    : `Live Autonomys ${networkLabel(network)} stats: space pledged by farmers, blockchain size and block height. Explore them in 3D and compare your own storage.`;
+
+const websiteEntity = {
+  "@type": "WebSite",
+  "@id": `${url}/#website`,
+  url: `${url}/`,
+  name: siteName,
+  alternateName: "AI3.info",
+  description,
+  inLanguage: "en",
+  publisher: { "@id": `${url}/#author` },
+};
+
+/** The network this site reports on, linked to its own profiles. */
+const autonomysEntity = {
+  "@type": "Thing",
+  "@id": `${url}/#autonomys`,
+  name: "Autonomys Network",
+  alternateName: "Autonomys",
+  description: "A public blockchain secured by proof of archival storage.",
+  url: "https://www.autonomys.xyz/",
+  sameAs: ["https://github.com/autonomys", "https://x.com/AutonomysNet"],
+};
 
 const authorEntity = {
   "@type": "Person",
@@ -140,17 +196,9 @@ export const networkJsonLd = (
   return {
     "@context": "https://schema.org",
     "@graph": [
-      {
-        "@type": "WebSite",
-        "@id": `${url}/#website`,
-        url: `${url}/`,
-        name: siteName,
-        alternateName: "AI3.info",
-        description,
-        inLanguage: "en",
-        publisher: { "@id": `${url}/#author` },
-      },
+      websiteEntity,
       authorEntity,
+      autonomysEntity,
       {
         "@type": "WebApplication",
         "@id": `${url}/#app`,
@@ -164,11 +212,7 @@ export const networkJsonLd = (
         description,
         author: { "@id": `${url}/#author` },
         codeRepository: githubUrl,
-        about: {
-          "@type": "Thing",
-          name: "Autonomys Network",
-          url: "https://autonomys.xyz",
-        },
+        about: { "@id": `${url}/#autonomys` },
       },
       {
         "@type": "WebPage",
@@ -218,3 +262,61 @@ export const networkJsonLd = (
     ],
   };
 };
+
+/** JSON-LD graph for a page listed in pages.ts. */
+export function pageJsonLd(
+  page: SitePage,
+  nodes: Record<string, unknown>[] = [],
+) {
+  const pageUrl = `${url}${page.path}`;
+  const isGuide = page.path.startsWith("/learn/");
+  const trail = [
+    { name: siteName, item: `${url}/` },
+    ...(isGuide
+      ? [{ name: getPage("/learn").label, item: `${url}/learn` }]
+      : []),
+    { name: page.label, item: pageUrl },
+  ];
+  const type = isGuide
+    ? "TechArticle"
+    : page.path === "/about"
+      ? "AboutPage"
+      : page.path === "/learn"
+        ? "CollectionPage"
+        : "WebPage";
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      websiteEntity,
+      authorEntity,
+      autonomysEntity,
+      {
+        "@type": type,
+        "@id": `${pageUrl}#webpage`,
+        url: pageUrl,
+        name: page.title,
+        headline: page.heading,
+        description: page.description,
+        inLanguage: "en",
+        datePublished: published,
+        dateModified: page.updated,
+        author: { "@id": `${url}/#author` },
+        publisher: { "@id": `${url}/#author` },
+        isPartOf: { "@id": `${url}/#website` },
+        about: { "@id": `${url}/#autonomys` },
+        image: `${url}/og${page.path}`,
+        breadcrumb: { "@id": `${pageUrl}#breadcrumb` },
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${pageUrl}#breadcrumb`,
+        itemListElement: trail.map((entry, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          ...entry,
+        })),
+      },
+      ...nodes,
+    ],
+  };
+}

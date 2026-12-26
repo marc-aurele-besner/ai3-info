@@ -1,18 +1,29 @@
 import { url } from "@/constants/metadata";
-import { networks } from "@autonomys/auto-utils";
+import { activeNetworks } from "@/constants/networks";
+import { pages } from "@/constants/pages";
+import { getNetworkSnapshot } from "@/utils/snapshot";
 import type { MetadataRoute } from "next";
 
-// "/" permanently redirects to /space/mainnet, so only the canonical network
-// pages are listed. Their readings change with every block, so the generation
-// time is an honest lastmod.
-export default function sitemap(): MetadataRoute.Sitemap {
-  const now = new Date();
-  return networks
-    .filter((n) => n.isLocalhost === undefined)
-    .map((n) => ({
-      url: `${url}/space/${n.id}`,
-      lastModified: now,
-      changeFrequency: "hourly" as const,
-      priority: n.id === "mainnet" ? 1 : 0.7,
-    }));
+export const revalidate = 3600;
+
+// "/" permanently redirects to /space/mainnet, so only canonical URLs are
+// listed. A network page's lastmod is the time of its stored reading; without
+// one it is left out rather than guessed.
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const networkEntries = await Promise.all(
+    activeNetworks.map(async ({ id }) => {
+      const snapshot = await getNetworkSnapshot(id);
+      return {
+        url: `${url}/space/${id}`,
+        ...(snapshot?.updatedAt ? { lastModified: snapshot.updatedAt } : {}),
+      };
+    }),
+  );
+  return [
+    ...networkEntries,
+    ...pages.map(({ path, updated }) => ({
+      url: `${url}${path}`,
+      lastModified: updated,
+    })),
+  ];
 }
