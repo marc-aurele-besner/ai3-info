@@ -92,7 +92,9 @@ export async function loadRing() {
     ...metal,
     color: "#6d7690",
     metalness: 1,
-    roughness: 0.34,
+    roughness: 0.38,
+    // Bright enough to catch the light without glaring once glow is added.
+    envMapIntensity: 0.7,
   });
   const deep = new MeshStandardMaterial({
     ...metal,

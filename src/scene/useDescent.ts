@@ -3,10 +3,12 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import type { CubePlan } from "./cubes";
 import {
+  type Chapter,
   type ChapterId,
   chapterText,
   descend,
   NARROW_WIDTH,
+  readTo,
 } from "./descent";
 import type { Stage } from "./stage";
 
@@ -20,10 +22,16 @@ const LEAVE_CLOSE_UP = 60;
 export function useDescent(
   film: RefObject<HTMLElement | null>,
   {
+    chapters,
+    weeks,
     reducedMotion,
     findIn,
     onLeaveCloseUp,
   }: {
+    /** The chapters inside `film`, in order. */
+    chapters: Chapter[];
+    /** How many weekly samples the history chapter shows. */
+    weeks: number;
     reducedMotion: boolean;
     /** Set while the visitor is looking at their own cubes up close. */
     findIn: CubePlan | null;
@@ -54,19 +62,25 @@ export function useDescent(
       boxes.forEach((box, index) => {
         const { opacity, shift } = chapterText(
           box,
-          index,
+          { first: !index, last: index === boxes.length - 1 },
           viewportHeight,
           narrow,
         );
         sections[index].style.setProperty("--solid", opacity.toFixed(3));
         sections[index].style.setProperty("--shift", shift.toFixed(3));
+        sections[index].style.setProperty(
+          "--read",
+          readTo(box, viewportHeight).toFixed(3),
+        );
       });
       root.style.setProperty(
         "--away",
         Math.max(0, Math.min(1, -boxes[0].top / (viewportHeight * 0.9))).toFixed(3),
       );
       const next = descend({
+        chapters,
         boxes,
+        weeks,
         viewportHeight,
         narrow,
         reducedMotion,
@@ -93,7 +107,7 @@ export function useDescent(
       window.removeEventListener("resize", queue);
       resize.disconnect();
     };
-  }, [film, reducedMotion, findIn, onLeaveCloseUp]);
+  }, [film, chapters, weeks, reducedMotion, findIn, onLeaveCloseUp]);
 
   const attach = useCallback((next: Stage | null) => {
     stage.current = next;

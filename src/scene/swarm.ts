@@ -9,14 +9,27 @@ import {
   LineBasicMaterial,
   LineSegments,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
-  type PerspectiveCamera,
+  PlaneGeometry,
   type Scene,
   Shape,
+  Sprite,
+  SpriteMaterial,
   SRGBColorSpace,
   Vector3,
   type WebGLRenderer,
 } from "three";
+import { formatBytes } from "@/utils/storage";
+import {
+  columnTop,
+  CROWN_PITCH,
+  CROWN_RADIUS,
+  crownPlaces,
+  planCrown,
+  type Week,
+  weekAngle,
+} from "./crown";
 import {
   type CubePlan,
   drawnCubes,
@@ -28,6 +41,8 @@ import {
   squarePitch,
   YOUR_DIRECTION,
 } from "./cubes";
+import { textTexture } from "./label";
+import type { Chapter, ChapterId } from "./descent";
 import {
   fragmentColor,
   fragmentGlow,
@@ -38,6 +53,21 @@ import {
   vertexPosition,
 } from "./cubeShader";
 
+/**
+ * The formation of each chapter: its number in the cube shader. The core's
+ * cells take over from the cubes at both ends.
+ */
+const formations: Record<ChapterId, number> = {
+  arrive: 0,
+  space: 1,
+  history: 6,
+  chain: 2,
+  blocks: 3,
+  sandbox: 4,
+  place: 5,
+  explore: 0,
+};
+/** Formations laid out from the reading. The crown never changes. */
 const FORMATIONS = 6;
 /** Radius of the Autonomys mark the cubes form. */
 const MARK_RADIUS = 6;
@@ -45,10 +75,19 @@ const MARK_RADIUS = 6;
 const FIELD_GAP = 2.35;
 const TRAIN_LENGTH = 16;
 const TRAIN_GAP = 2.35;
+/** Blocks that arrived since the last reading roll in at this pace. */
+const BLOCKS_PER_SECOND = 0.7;
 
 type Point = [x: number, y: number, z: number];
 type Block = Mesh<BoxGeometry, MeshStandardMaterial>;
 
+/** "Nov 2024" */
+const shortMonth = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-GB", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 
 /** A repeatable random sequence, so a reading always looks the same. */
@@ -99,8 +138,10 @@ function fieldPlaces(count: number, jar: boolean): Point[] {
 }
 
 export type SwarmFrame = {
-  /** Progress through the formations, 0 to 6. */
+  /** Progress through the chapters. */
   f: number;
+  /** The week the crown is built up to. */
+  week: number;
   time: number;
   delta: number;
   reducedMotion: boolean;
@@ -108,6 +149,8 @@ export type SwarmFrame = {
   height: number;
   /** Where the pointer meets the plane of the mark. */
   pointer: Vector3 | null;
+  /** Where the camera is. */
+  eye: Vector3;
 };
 
 /** The network's storage as cubes, one glass jar and a train of blocks. */
@@ -119,12 +162,22 @@ export class Swarm {
   private readonly cubes: Mesh;
   private readonly jar = new Group();
   private readonly fill: Mesh;
+  /** How full the jar was at earlier dates, etched on its glass. */
+  private readonly etchings: { group: Group; bytes: number }[] = [];
+  /** Fill of the jar at the first sample and today, 0 to 1. */
+  private level = { first: 0, now: 0 };
+  /** Year marks and readings that stand on the crown. */
+  private readonly crownLabels = new Group();
   private readonly train: Block[] = [];
   private readonly trainGroup = new Group();
   private readonly uniforms = {
-    uF: { value: 0 },
+    uFrom: { value: 0 },
+    uTo: { value: 1 },
+    uRaw: { value: 0 },
+    uMark: { value: 0 },
+    uWeek: { value: 0 },
     uT: { value: 0 },
-    uSize: { value: [0.045, 0.1, 0.8, 0.2, 0.13, 0.045, 0.045] },
+    uSize: { value: [0.045, 0.1, 0.8, 0.2, 0.13, 0.045, CROWN_PITCH * 0.9] },
     uDock: { value: 1 },
     uShow: { value: 1 },
     uMine: { value: 0 },
@@ -133,19 +186,27 @@ export class Swarm {
     uPtr: { value: new Vector3() },
     uLive: { value: 0 },
   };
-  private key = "";
+  /** What the cubes are laid out for: empty without a reading, null at first. */
+  private key: string | null = null;
   private mine = 0;
+  private extra = 0;
   private chainFitsOneCube = false;
   /** How far the visitor's cubes have landed, 0 to 1. */
   private dock = 1;
-  private newest = 0;
-  /** How far the train still has to move after a new block, 1 to 0. */
-  private slide = 0;
+  /** The block at the head of the train. It follows the reading smoothly. */
+  private head = 0;
+  private readonly crownCubes: number;
+  /** Position of each chapter on this page. */
+  private readonly at: Partial<Record<ChapterId, number>>;
 
   constructor(
     scene: Scene,
     private readonly font: string,
+    private readonly chapters: Chapter[],
+    weeks: Week[],
   ) {
+    const crown = planCrown(weeks);
+    this.at = Object.fromEntries(chapters.map(({ id }, index) => [id, index]));
     const cube = chamferedCube();
     this.geometry.setAttribute("position", cube.getAttribute("position"));
     this.geometry.setAttribute("normal", cube.getAttribute("normal"));
@@ -165,6 +226,12 @@ export class Swarm {
         4,
       ),
     );
+    const columns = new Float32Array(MAX_CUBES * 4);
+    for (let i = 0; i < MAX_CUBES; i++) columns[i * 4 + 3] = -1;
+    const standing = crown ? crownPlaces(crown) : [];
+    columns.set(standing.flat());
+    this.crownCubes = standing.length;
+    this.geometry.setAttribute("f6", new InstancedBufferAttribute(columns, 4));
     this.kind = new InstancedBufferAttribute(new Float32Array(MAX_CUBES), 1);
     this.geometry.setAttribute("kind", this.kind);
     this.geometry.instanceCount = 0;
@@ -199,10 +266,10 @@ export class Swarm {
     this.fill = new Mesh(
       box,
       new MeshStandardMaterial({
-        color: "#6fd0ea",
-        emissive: "#1f7f9c",
-        emissiveIntensity: 0.9,
-        roughness: 0.3,
+        color: "#2f9fc6",
+        emissive: "#0f7ea6",
+        emissiveIntensity: 0.7,
+        roughness: 0.5,
       }),
     );
     this.jar.add(
@@ -222,6 +289,9 @@ export class Swarm {
       ),
       this.fill,
     );
+
+    this.etch(weeks);
+    this.labelCrown(weeks);
 
     // The train: the latest blocks, each with its number.
     const wagon = new BoxGeometry(1.7, 1.7, 1.7);
@@ -246,8 +316,75 @@ export class Swarm {
       this.train.push(block);
       this.trainGroup.add(block);
     }
-    this.group.add(this.cubes, this.jar, this.trainGroup);
+    this.group.add(this.cubes, this.jar, this.trainGroup, this.crownLabels);
     scene.add(this.group);
+  }
+
+  /** Marks the chain's size at the first sample and at every new year. */
+  private etch(weeks: Week[]) {
+    const line = new BoxGeometry(1.012, 0.006, 1.012);
+    const plate = new PlaneGeometry(0.44, 0.11);
+    weeks.forEach(({ date, chainBytes }, i) => {
+      if (i && date.slice(0, 4) === weeks[i - 1].date.slice(0, 4)) return;
+      const group = new Group();
+      const text = new Mesh(
+        plate,
+        new MeshBasicMaterial({
+          map: textTexture(shortMonth(date), this.font, "plain"),
+          color: "#04203a",
+          transparent: true,
+          depthWrite: false,
+          fog: false,
+        }),
+      );
+      text.position.set(-0.24, 0.05, 0.508);
+      group.add(
+        new Mesh(line, new MeshBasicMaterial({ color: "#04203a", fog: false })),
+        text,
+      );
+      this.jar.add(group);
+      this.etchings.push({ group, bytes: chainBytes });
+    });
+  }
+
+  /** Stands the years, the peak and the latest week on the crown. */
+  private labelCrown(weeks: Week[]) {
+    const plan = planCrown(weeks);
+    if (!plan) return;
+    const stand = (text: string, week: number, y: number, size: number) => {
+      const label = new Sprite(
+        new SpriteMaterial({
+          map: textTexture(text, this.font),
+          color: "#e6edff",
+          transparent: true,
+          depthTest: false,
+          fog: false,
+        }),
+      );
+      const angle = weekAngle(week, weeks.length);
+      const out = y < 0 ? 0.75 : 0;
+      label.position.set(
+        Math.sin(angle) * (CROWN_RADIUS + out),
+        y,
+        Math.cos(angle) * (CROWN_RADIUS + out),
+      );
+      label.scale.set(size * 4, size, 1);
+      label.userData.week = week;
+      this.crownLabels.add(label);
+    };
+    weeks.forEach(({ date }, i) => {
+      if (i && date.slice(0, 4) !== weeks[i - 1].date.slice(0, 4))
+        stand(date.slice(0, 4), i, -1.1, 0.8);
+    });
+    const { columns, peak } = plan;
+    const last = weeks.length - 1;
+    for (const week of new Set([peak, last]))
+      stand(
+        formatBytes(Number(weeks[week].pledgedBytes.toPrecision(3))),
+        week,
+        columnTop(columns[week]) + 0.55,
+        0.62,
+      );
   }
 
   /** Lays the cubes out in every formation. Does nothing if nothing changed. */
@@ -260,7 +397,10 @@ export class Swarm {
     const mineBefore = this.mine;
     this.key = key;
     if (!plan) {
-      this.geometry.instanceCount = 0;
+      // The weekly history does not need a live reading.
+      for (let i = 0; i < this.crownCubes; i++) this.kind.setX(i, 3);
+      this.kind.needsUpdate = true;
+      this.geometry.instanceCount = this.crownCubes;
       this.mine = 0;
       return;
     }
@@ -345,6 +485,14 @@ export class Swarm {
       put(5, i, square[slot].at);
     }
 
+    // Cubes that only the crown needs start from the others' places.
+    const drawn = Math.max(total, this.crownCubes);
+    for (let i = total; i < drawn; i++) {
+      this.kind.setX(i, 3);
+      for (const places of this.places)
+        places.copyAt(i, places, i % total);
+    }
+
     this.uniforms.uSize.value = [
       0.045,
       mark.pitch * MARK_RADIUS * 0.87,
@@ -352,17 +500,30 @@ export class Swarm {
       Math.min(0.42, 0.17 * Math.sqrt(5279 / total)),
       planetCubeSize(shown),
       (SQUARE_SIDE / columns) * 0.9,
-      0.045,
+      CROWN_PITCH * 0.9,
     ];
+    this.extra = extra;
     for (const places of this.places) places.needsUpdate = true;
     this.kind.needsUpdate = true;
-    this.geometry.instanceCount = total;
+    this.geometry.instanceCount = drawn;
     if (!first && mine !== mineBefore)
       this.dock = Math.min(this.dock, mine > mineBefore ? 0.35 : 0.7);
 
-    const level = Math.max(0.01, Math.min(1, plan.chain));
-    this.fill.scale.set(0.96, level * 0.96, 0.96);
-    this.fill.position.y = -0.48 + level * 0.48;
+    const now = Math.max(0.01, Math.min(1, plan.chain));
+    const [oldest] = this.etchings;
+    this.level = {
+      first: oldest ? Math.min(now, oldest.bytes / plan.unit) : now,
+      now,
+    };
+    // Marks too close together to read are left out, and so are any above the
+    // chain's size today, which belong to sample data.
+    let free = 0;
+    for (const { group, bytes } of this.etchings) {
+      const level = bytes / plan.unit;
+      group.visible = level >= free && level < now - 0.12;
+      group.position.y = -0.48 + level * 0.96;
+      if (group.visible) free = level + 0.12;
+    }
   }
 
   /** Writes a block's number on its faces, once. */
@@ -396,8 +557,9 @@ export class Swarm {
    * of a scroll. It draws everything once into a single pixel, because
    * compiling alone leaves the last step to the first visible frame.
    */
-  warm(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, height: number) {
+  warm(renderer: WebGLRenderer, height: number, draw: () => void) {
     this.cubes.visible = this.jar.visible = this.trainGroup.visible = true;
+    this.crownLabels.visible = true;
     if (height >= TRAIN_LENGTH)
       for (let back = 0; back < TRAIN_LENGTH; back++) {
         const block = this.wagon(height, back);
@@ -406,7 +568,7 @@ export class Swarm {
       }
     const count = this.geometry.instanceCount;
     this.geometry.instanceCount = Math.max(1, count);
-    const culled: Group[] = [this.jar, this.trainGroup];
+    const culled = [this.jar, this.trainGroup, this.crownLabels];
     const setCulling = (value: boolean) =>
       culled.forEach((group) =>
         group.traverse((part) => {
@@ -414,22 +576,29 @@ export class Swarm {
         }),
       );
     setCulling(false);
-    renderer.setScissorTest(true);
-    renderer.setScissor(0, 0, 1, 1);
-    renderer.render(scene, camera);
-    renderer.setScissorTest(false);
+    draw();
     setCulling(true);
     this.geometry.instanceCount = count;
   }
 
   /** Moves everything on. Returns true while something is still settling. */
-  update({ f, time, delta, reducedMotion, height, pointer }: SwarmFrame) {
-    const near = (chapter: number, width: number) =>
-      clamp((width - Math.abs(f - chapter)) / (width * 0.5));
+  update({ f, week, time, delta, reducedMotion, height, pointer, eye }: SwarmFrame) {
+    /** 1 at a chapter, falling to 0 at `width` chapters away from it. */
+    const near = (chapter: ChapterId, width: number) =>
+      clamp(
+        (width - Math.abs(f - (this.at[chapter] ?? Infinity))) / (width * 0.5),
+      );
+    const { sandbox = Infinity } = this.at;
+    const last = this.chapters.length - 1;
     const u = this.uniforms;
-    u.uF.value = Math.max(0, Math.min(5.9999, f));
+    const from = Math.max(0, Math.min(last - 1, Math.floor(f)));
+    u.uFrom.value = formations[this.chapters[from].id];
+    u.uTo.value = formations[this.chapters[from + 1].id];
+    u.uRaw.value = clamp(f - from);
+    u.uMark.value = clamp(1 - Math.abs(f - (this.at.space ?? Infinity)));
+    u.uWeek.value = week;
     u.uT.value = time;
-    u.uLive.value = reducedMotion ? 0 : near(1, 0.9);
+    u.uLive.value = reducedMotion ? 0 : near("space", 0.9);
 
     const lift = u.uPtr.value;
     const follow = 1 - Math.exp(-7 * delta);
@@ -439,39 +608,72 @@ export class Swarm {
       lift.x += (pointer.x - lift.x) * k;
       lift.y += (pointer.z - lift.y) * k;
     }
-    lift.z += ((pointer && !reducedMotion ? near(1, 0.7) : 0) - lift.z) * follow;
+    lift.z +=
+      ((pointer && !reducedMotion ? near("space", 0.7) : 0) - lift.z) * follow;
 
-    u.uMine.value = clamp((f - 3.55) * 3) * clamp((5.9 - f) * 5);
-    u.uExtra.value = near(2, 0.8);
-    const landing = f > 3.4;
+    u.uMine.value =
+      clamp((f - sandbox + 0.45) * 3) * clamp((last - 0.1 - f) * 5);
+    u.uExtra.value = this.extra ? near("chain", 0.8) : 0;
+    const landing = f > sandbox - 0.6;
     if (!landing) this.dock = 0;
     else if (this.dock < 1)
       this.dock = reducedMotion ? 1 : Math.min(1, this.dock + delta * 0.75);
     u.uDock.value = this.dock;
-    u.uShow.value = Math.min(1, f * 12, Math.max(0, (6 - f) * 6));
+    u.uShow.value = Math.min(1, f * 12, Math.max(0, (last - f) * 6));
+    if (!this.key) u.uShow.value *= near("history", 0.6);
     this.cubes.visible =
       this.geometry.instanceCount > 0 && u.uShow.value > 0.001;
 
-    const jar = near(2, 0.5);
+    const jar = near("chain", 0.5);
     this.jar.visible = this.chainFitsOneCube && !!this.key && jar > 0;
     this.jar.scale.setScalar(0.8 * jar || 0.001);
 
-    if (this.newest && height > this.newest && !reducedMotion) this.slide = 1;
-    this.newest = height;
-    this.slide =
-      this.slide > 0.002 ? this.slide * (1 - Math.min(1, delta * 2.4)) : 0;
-    const train = near(3, 0.7);
+    // The jar fills from the first sample to today while the page flies in.
+    const { first: before, now } = this.level;
+    const filled = near("chain", 0.12);
+    const level = reducedMotion ? now : before + (now - before) * filled;
+    this.fill.scale.set(0.96, Math.max(0.01, level) * 0.96, 0.96);
+    this.fill.position.y = -0.48 + level * 0.48;
+
+    const crown = near("history", 0.5);
+    this.crownLabels.visible = crown > 0;
+    for (const label of this.crownLabels.children as Sprite[]) {
+      const reached = clamp((week - label.userData.week) / 2 + 1);
+      // Years on the far side would show through the ring.
+      const { x, z } = label.position;
+      const facing =
+        label.position.y > 0
+          ? 1
+          : clamp((x * eye.x + z * eye.z) / Math.hypot(x, z) / Math.hypot(eye.x, eye.z) * 3 - 1);
+      label.material.opacity = crown * reached * facing;
+    }
+
+    // A few blocks arrive between two readings. They roll in one by one. After
+    // a long pause, or on another network, only the last few do.
+    if (reducedMotion || !this.head || height < this.head) this.head = height;
+    else if (height > this.head) {
+      this.head = Math.max(this.head, height - 8);
+      const pace = Math.max(BLOCKS_PER_SECOND, (height - this.head) / 8);
+      this.head = Math.min(height, this.head + delta * pace);
+    }
+    const front = Math.ceil(this.head);
+    // Each block eases into its place instead of sliding past at one speed.
+    const step = 1 - (front - this.head);
+    const slide = front === this.head ? 0 : 1 - step * step * (3 - 2 * step);
+    const train = near("blocks", 0.7);
     this.trainGroup.visible = height >= TRAIN_LENGTH && train > 0;
     if (this.trainGroup.visible)
       for (let back = 0; back < TRAIN_LENGTH; back++) {
-        const block = this.wagon(height, back);
-        this.label(block, height - back, back === 0);
-        block.position.set(0, 0, 8.5 - (back - this.slide) * TRAIN_GAP);
+        const block = this.wagon(front, back);
+        this.label(block, front - back, back === 0);
+        block.position.set(0, 0, 8.5 - (back - slide) * TRAIN_GAP);
         block.scale.setScalar(
-          Math.max(0.001, train * (back ? 1 : 1 - this.slide * 0.8)),
+          Math.max(0.001, train * (back ? 1 : 1 - slide * 0.8)),
         );
-        block.rotation.z = back ? 0 : this.slide * 1.6;
+        block.rotation.z = back ? 0 : slide * 1.6;
+        // The newest block arrives with a flash.
+        block.material.emissiveIntensity = back ? 0.5 : 0.9 + slide * 2.2;
       }
-    return (this.dock < 1 && landing) || this.slide > 0;
+    return (this.dock < 1 && landing) || this.head < height;
   }
 }
