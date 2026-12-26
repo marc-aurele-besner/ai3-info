@@ -41,7 +41,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { planCubes } from "./cubes";
-import type { Pose } from "./descent";
+import { type Pose, wheelZoom } from "./descent";
 import { loadRing } from "./ring";
 import { Swarm } from "./swarm";
 
@@ -389,6 +389,9 @@ export class Stage {
   setPose(pose: Pose, springs: boolean) {
     this.goal = pose;
     this.springs = springs;
+    // The model takes pinches only where it is the visitor's to move. Next to
+    // the story, a pinch still enlarges the page for people who need it.
+    this.canvas.style.touchAction = springs ? "" : "pan-y";
     this.wake();
   }
 
@@ -561,7 +564,7 @@ export class Stage {
         if (this.pressed.size === 2) {
           const [a, b] = [...this.pressed.values()];
           const distance = Math.hypot(a[0] - b[0], a[1] - b[1]);
-          if (pinch && distance) this.zoom(pinch / distance);
+          if (pinch && distance && !this.springs) this.zoom(pinch / distance);
           pinch = distance;
           return;
         }
@@ -587,13 +590,14 @@ export class Stage {
     canvas.addEventListener("pointercancel", release, { signal });
     canvas.addEventListener("pointerleave", () => hover(-1), { signal });
     // The plain wheel belongs to the page. Only a trackpad pinch, which
-    // browsers report as ctrl + wheel, zooms the model.
+    // browsers report as ctrl + wheel, zooms the model, and only where the
+    // visitor moves it freely.
     canvas.addEventListener(
       "wheel",
       (event) => {
-        if (!event.ctrlKey) return;
+        if (!event.ctrlKey || this.springs) return;
         event.preventDefault();
-        this.zoom(1 + event.deltaY * 0.01);
+        this.zoom(wheelZoom(event.deltaY));
       },
       { passive: false, signal },
     );
@@ -839,12 +843,17 @@ export class Stage {
       Object.assign(pose, { [key]: settled ? target : current + away * step });
       if (!settled) moving = true;
     }
-    if (this.springs && !this.pressed.size)
+    if (this.springs && !this.pressed.size) {
       for (const axis of ["az", "el"] as const)
         if (Math.abs(orbit[axis]) > 0.001) {
           orbit[axis] *= 1 - k * 0.5;
           moving = true;
         }
+      if (Math.abs(orbit.zoom - 1) > 0.001) {
+        orbit.zoom = mix(orbit.zoom, 1, k * 0.5);
+        moving = true;
+      }
+    }
     const [lookX, lookY] = (!reducedMotion && this.look) || [0, 0];
     this.parallax.x += (lookX - this.parallax.x) * k;
     this.parallax.y += (lookY - this.parallax.y) * k;

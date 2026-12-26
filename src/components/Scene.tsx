@@ -53,7 +53,7 @@ export function Scene({ settings, onSelect, onStage }: SceneProps) {
         ref={host}
         className="scene-viewport"
         role="group"
-        aria-label="Interactive storage model. Drag to orbit, use the buttons to zoom. Equivalent controls and data follow the model."
+        aria-label="Interactive storage model. Drag to orbit, pinch or use the buttons to zoom. Equivalent controls and data follow the model."
         hidden={state === "unavailable"}
       />
       {state === "loading" && (

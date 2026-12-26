@@ -6,7 +6,12 @@ import {
   MAX_CUBES,
   planCubes,
 } from "../src/scene/cubes";
-import { type ChapterBox, chapters, descend } from "../src/scene/descent";
+import {
+  type ChapterBox,
+  chapters,
+  descend,
+  wheelZoom,
+} from "../src/scene/descent";
 import { jarLine, markLine, placeLine, timesOver } from "../src/scene/story";
 
 const reading = {
@@ -156,6 +161,82 @@ test("the wheel scrolls the page over the model, and the rail follows", async ({
     rail.getByRole("link", { name: "Explore freely" }),
   ).toHaveAttribute("aria-current", "step");
   expect(errors).toEqual([]);
+});
+
+test("ctrl + wheel zooms in even steps, for a mouse and a trackpad", () => {
+  // A trackpad pinch sends small steps, a mouse notch about 100.
+  for (const step of [2, 100]) {
+    expect(wheelZoom(step)).toBeGreaterThan(1);
+    expect(wheelZoom(step)).toBeLessThan(1.25);
+    expect(wheelZoom(step) * wheelZoom(-step)).toBeCloseTo(1);
+  }
+});
+
+test.describe("on a touch screen", () => {
+  test.use({
+    viewport: { width: 412, height: 839 },
+    hasTouch: true,
+    isMobile: true,
+    contextOptions: { reducedMotion: "reduce" },
+  });
+
+  test("a pinch enlarges the page, or the model in the last chapter", async ({
+    page,
+  }) => {
+    await page.route("**/api/data/**", (route) =>
+      route.fulfill({ json: reading }),
+    );
+    await page.goto("/space/mainnet");
+    await expect(page.locator(".scene")).toHaveAttribute(
+      "data-state",
+      "ready",
+      { timeout: 20_000 },
+    );
+    const canvas = page.locator(".scene-viewport canvas");
+    const touch = await page.context().newCDPSession(page);
+    const x = 206;
+    const y = 330;
+    const pinch = (scaleFactor: number) =>
+      touch.send("Input.synthesizePinchGesture", {
+        x,
+        y,
+        scaleFactor,
+        gestureSourceType: "touch",
+      });
+    const pageZoom = () => page.evaluate(() => visualViewport!.scale);
+
+    await page.evaluate(() =>
+      document.querySelector("#explore")!.scrollIntoView({
+        behavior: "instant",
+      }),
+    );
+    await expect(canvas).toHaveCSS("touch-action", "pan-y");
+    expect(
+      await page.evaluate(
+        ([left, top]) => document.elementFromPoint(left, top)?.tagName,
+        [x, y],
+      ),
+    ).toBe("CANVAS");
+    await pinch(2);
+    expect(await pageZoom()).toBeCloseTo(1);
+
+    // A vertical swipe over the model still scrolls the page.
+    const before = await page.evaluate(() => scrollY);
+    await touch.send("Input.synthesizeScrollGesture", {
+      x,
+      y,
+      yDistance: 200,
+      gestureSourceType: "touch",
+    });
+    await expect
+      .poll(() => page.evaluate(() => scrollY))
+      .toBeLessThan(before - 100);
+
+    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+    await expect(canvas).toHaveCSS("touch-action", "pan-y pinch-zoom");
+    await pinch(2);
+    expect(await pageZoom()).toBeGreaterThan(1.5);
+  });
 });
 
 test("a contribution finds its place, and too little for a cube says so", async ({
