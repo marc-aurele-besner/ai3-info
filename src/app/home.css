@@ -65,7 +65,7 @@
   gap: 8px 24px;
   height: var(--bar);
   padding: 0 var(--gutter);
-  background: linear-gradient(#000d, #0000);
+  background: linear-gradient(#000e, #000a 70%, #0000);
 }
 .home select {
   appearance: none;
@@ -312,13 +312,13 @@
 .chapter.left .chapter-pin::before {
   background: linear-gradient(
     to right,
-    #00040d 6%,
-    #00040dd9 28%,
-    #0000 50%
+    #00040d 10%,
+    #00040de6 34%,
+    #0000 54%
   );
 }
 .chapter.right .chapter-pin::before {
-  background: linear-gradient(to left, #00040d 14%, #00040de6 34%, #0000 54%);
+  background: linear-gradient(to left, #00040d 20%, #00040de6 42%, #0000 58%);
 }
 .chapter.right .chapter-pin {
   justify-content: flex-end;
@@ -877,13 +877,15 @@
     margin-left: -4px;
   }
   .home:has(.notice) {
-    --notices: 78px;
+    --notices: 112px;
   }
-  .home:has(.notice + .notice) {
-    --notices: 162px;
+  /* A notice needs the room more than the introduction does. */
+  .home:has(.notice) .hero-top p {
+    display: none;
   }
   .ghost {
-    inset: calc(38% + var(--notices) / 2) 0 auto;
+    /* Clear of the introduction, which takes four lines on small phones. */
+    inset: calc(max(38%, 316px) + var(--notices) / 2) 0 auto;
     font-size: 26vw;
   }
   .chapter,
@@ -973,6 +975,9 @@
   .cell-inspector {
     flex-wrap: wrap;
   }
+  .cell-inspector > div {
+    flex-basis: 220px;
+  }
   .cell-inspector .text-button {
     margin-left: 25px;
   }
@@ -991,8 +996,26 @@
   .connection .freshness {
     display: none;
   }
+  .network-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 8px;
+  }
   .network-controls .share-link {
     order: 1;
+    justify-self: end;
+  }
+  .connection {
+    min-width: 0;
+    gap: 6px;
+  }
+  .connection .icon-button {
+    width: 36px;
+    margin: 0;
+  }
+  .connection [role="status"] {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 @media (max-width: 420px) {

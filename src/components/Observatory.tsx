@@ -209,27 +209,28 @@ export function Observatory({ networkId, networks, initialData }: Props) {
         onDemo={setDemo}
         onRefresh={refresh}
       >
-        {current?.deprecated && (
-          <div className="notice">
-            <span>
-              {networkName} is deprecated and may not return readings.{" "}
-              <Link href="/networks">Compare the active networks</Link>
-            </span>
-          </div>
-        )}
-        {error && !demo && (
-          <div className="notice" role="status">
-            <span>
-              {error} {data && "The last successful reading is still shown."}
-            </span>
-            <span className="notice-actions">
-              <button onClick={refresh} disabled={loading}>
-                {loading ? "Retrying…" : "Retry connection"}
-              </button>
-              {!data && (
-                <button onClick={() => setDemo(true)}>Use sample data</button>
-              )}
-            </span>
+        {!demo && (error || current?.deprecated) && (
+          <div className="notice" role={error ? "status" : undefined}>
+            {current?.deprecated ? (
+              <span>
+                {networkName} is deprecated and may not return readings.{" "}
+                <Link href="/networks">Compare the active networks</Link>
+              </span>
+            ) : (
+              <span>
+                {error} {data && "The last successful reading is still shown."}
+              </span>
+            )}
+            {error && (
+              <span className="notice-actions">
+                <button onClick={refresh} disabled={loading}>
+                  {loading ? "Retrying…" : "Retry connection"}
+                </button>
+                {!data && (
+                  <button onClick={() => setDemo(true)}>Use sample data</button>
+                )}
+              </span>
+            )}
           </div>
         )}
         {demo && (

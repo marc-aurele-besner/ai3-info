@@ -110,7 +110,7 @@ const poses: Record<ChapterId, ChapterPose> = {
     el: 0.15,
     dist: 27,
     tz: 2.5,
-    ox: 0.17,
+    ox: 0.22,
     wide: 1.6,
     tilt: Math.PI / 2,
     glass: 0,
