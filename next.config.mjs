@@ -20,9 +20,11 @@ const nextConfig = {
   async headers() {
     return [
       {
+        // No X-Frame-Options or frame-ancestors: other sites may embed these
+        // pages. They are public and read-only, with no session or signing to
+        // clickjack. Restrict framing again before adding either.
         source: "/(.*)",
         headers: [
-          { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
