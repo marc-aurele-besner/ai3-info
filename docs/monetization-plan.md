@@ -1,11 +1,11 @@
 # Monetization plan: AI3.info
 
-28 December 2026. A proposal. Nothing here is built, and prices are starting points to test.
+28 December 2026. A proposal. Every feature has its own task on the project board. Nothing here is built, and prices are starting points to test.
 
 ## Recommendation
 
 1. **Keep everything that is public today free**, and say so permanently.
-2. **Sell monitoring, not data.** The feature people would pay for is an alert that says "your farm stopped winning" while they are away from it.
+2. **Sell monitoring, not data.** People would pay to learn that a farm or a single disk stopped winning while they are away, and to understand why their rewards changed.
 3. **Launch the alerts free, and fund them with a grant.** Add payments only when the checks in [When to charge](#when-to-charge) pass.
 
 The reason for the third point is market size. All farming rewards on Mainnet are worth about $4,900 a month at today's price, and about 28 reward addresses hold nearly all the space. In our base scenario, subscriptions bring in about $56 a month against $35 of running costs. They can cover the site's costs, but not pay for its development.
@@ -40,21 +40,75 @@ A 10 TB farm should not pay us, so the free plan has to serve it well. Paid plan
 
 ## Features people would pay for
 
-Ranked by value to the user against the work to build it.
+An alert says that something happened. A report explains why, and what to check. People pay for the second part, so the plan has both.
 
-| Feature | Who wants it | Why they would pay | Effort |
-|---|---|---|---|
-| **Silent farm alert** by email, Telegram or Discord | Farmers | Every hour offline loses rewards. Space Acres has desktop notifications, but they cannot help when that computer is off | Medium |
-| **Expected and actual wins** per address | Farmers | Separates bad luck from a farm that underperforms | Medium |
-| **Reward export** (CSV, with the USD value on the day) | Farmers | Saves hours of bookkeeping | Medium |
-| **Staking reminders**: withdrawal ready to claim, large change in an operator's stake, slashing | Stakers | A withdrawal needs a second transaction after about 31 hours, which is easy to forget | Small |
-| **Several addresses in one view**, with webhooks | Large farms | Fits the tools they already use | Small, after the alerts |
-| **Stored API**: per-era history, per-address rewards, higher limits | Wallets, dashboards, analysts | Cheaper than running their own indexer | Medium |
-| **White-label 3D embed** | Autonomys projects, events | No other Autonomys site has this model | Small |
+**What the chain lets us see.** Every farming vote contains the reward address, the public key of the farm that won, the sector number and the age of the plot. Each farm folder has its own key, so for most farmers we can follow single disks without installing anything. In a sample of 11,741 votes on 28 December 2026 we found 6,777 farm keys behind 61 addresses. The exception is a few large addresses with thousands of keys and about one win each. For those, only the total is useful.
 
-### Why the silent farm alert comes first
+"Paid" below means Farmer and up. Safety alerts are always free.
 
-It needs no software on the farmer's machine and no wallet connection, only a public reward address. The chain pays about 154,000 wins a day, so 1 TB wins about once an hour. A long silence is then strong evidence of a fault:
+### Farm alerts
+
+| Alert | What it tells you | Plan |
+|---|---|---|
+| Farm stopped winning | No wins for far longer than chance explains | Free every 6 hours, paid every 5 minutes |
+| One disk stopped | Which farm went quiet, while the others still win | Paid |
+| Winning less than it should | A drop of about 20% in a day at 10 TB, or 25% in a week at 1 TB | Paid |
+| Rewards go to a different address | Settings changed, or the machine was compromised | Free |
+| Recovered | How long it was down, and the AI3 it probably missed | Paid |
+| First win | A new farm works, or has been silent too long for its size | Free |
+| Network share changed | Whether your farm shrank or the network grew | Paid |
+
+### Staking, wallet and network alerts
+
+| Alert | What it tells you | Plan |
+|---|---|---|
+| Withdrawal ready to claim | The lock is over and the second transaction is due | Free |
+| Operator offline, deactivated or slashed | What it means for your stake | Free |
+| Operator changed its terms | Old and new tax or minimum stake, or a large loss of stake | Paid |
+| Wallet movement | Money in or out, above an amount you set | Paid |
+| Transfer between chains | Started, arrived or failed | Paid |
+| Storage fee target | Uploading now costs what you wanted to pay | Paid |
+| Large network change | Space, fee or stake moved 15% in a week | Free |
+| Runtime upgrade or network stall | Whether you need to act | Free |
+| Governance vote | A referendum started or ended | Free |
+
+The 15% default matters. Space pledged moved more than 5% in 30 of the last 52 weeks, so a lower limit would send noise. It moved more than 15% in 11 of them.
+
+### Reports and insights
+
+| Report | The question it answers | Plan |
+|---|---|---|
+| Farm dashboard | Is my farm healthy right now? | Free for 7 days of data, paid for more |
+| Bad luck or a real problem | Should I wait, or start looking for a fault? | Free for 7 days of data, paid for more |
+| Disk health table | Which disk is the weakest? | Paid |
+| Why rewards changed | How much came from network size, farm size, downtime, luck, the reward schedule and price? | Paid |
+| Weekly farm report | What happened, and is there one thing to check? | Free summary, paid in full |
+| Monthly PDF | What can I keep, or show a partner? | Paid |
+| Comparison with farms of similar size | Am I getting as much per TB as others? | Paid |
+| Past profit with your own costs | Did I earn more than my power bill? | Paid |
+| Reward export | What do I give my bookkeeper? | Paid |
+| Staking results | What did my stake really earn after tax? | Paid |
+| Operators compared | How has each operator performed? | Free |
+| Who farms the network | How many farms are there, and how concentrated are they? | Free |
+| Weekly network report | What changed on Autonomys this week? | Free |
+| Yearly recap | A picture of my year to share | Free |
+
+The free network reports have a second job: they bring visitors, and show what the paid reports can do. All reports describe the past. None predicts income.
+
+### For large farms and for products
+
+| Feature | Plan |
+|---|---|
+| Groups by site or client, combined reports, uptime per farm | Fleet and up |
+| Webhooks, quiet hours, passing an alert to a second person | Fleet and up |
+| Private read-only page for a client | Fleet and up |
+| Stored API with keys | Fleet and up |
+| White-label 3D embed | Team |
+| Live badge and small chart to embed | Free |
+
+### Why the farm alerts come first
+
+They need no software on the farmer's machine and no wallet connection, only a public reward address. Space Acres has desktop notifications, but they cannot help when that computer is off. The chain pays about 154,000 wins a day, so 1 TB wins about once an hour. A long silence is then strong evidence of a fault:
 
 | Farm size | Average time between wins | Silence that triggers an alert |
 |---|---|---|
@@ -74,10 +128,15 @@ The trigger is 11.5 times the average gap. By chance alone, a gap that long foll
 | Every current page, model, calculator and download | Yes | Yes | Yes | Yes |
 | Current live API, without a key | Yes | Yes | Yes | Yes |
 | Watched addresses | 1 | 5 | 50 | 50 |
-| Silent farm alert | Email, checked every 6 hours | Email, Telegram or Discord, every 5 minutes | Same, plus webhooks | Same, plus webhooks |
-| Staking reminders | Withdrawal ready | All | All | All |
-| Expected and actual wins | Last 7 days | 1 year | Full history | Full history |
-| Reward export | No | CSV with USD values | CSV, combined across farms | CSV and API |
+| Safety, network and governance alerts | Yes | Yes | Yes | Yes |
+| Farm stopped winning | Checked every 6 hours | Every 5 minutes | Every 5 minutes | Every 5 minutes |
+| Disk, performance, wallet, fee and operator alerts | No | Yes | Yes | Yes |
+| Alert channels | Email | Email, Telegram, Discord | Same, plus webhooks | Same, plus webhooks |
+| Dashboard and luck check | Last 7 days | 1 year | Full history | Full history |
+| Weekly report | Summary | Full | Full, combined across farms | Full, combined across farms |
+| Disk health, reasons for change, comparison, past profit | No | Yes | Yes | Yes |
+| Monthly PDF, reward export, staking results | No | Yes | Yes, combined | Yes, combined |
+| Groups, second contact, client page, uptime | No | No | Yes | Yes |
 | Stored API | No | No | 10,000 calls a month | 250,000 calls a month, commercial use |
 | 3D embed | With our name and link | With our name and link | With our name and link | Your own colors, no branding |
 | Support | GitHub issues | Email | Email | Email, reply in 2 working days |
@@ -117,9 +176,9 @@ A higher AI3 price changes what users can afford. At ten times today's price, a 
 
 | Phase | What to do | Move on when |
 |---|---|---|
-| **1. Ask** (first) | Post the alert idea in the Autonomys Discord and forum. Apply for a grant | 10 farmers or stakers want it, or a grant is approved |
-| **2. Free beta** | Build address lookup, expected and actual wins, and the silent farm alert. Free for all, with no payment code | 15 addresses watched for 30 days, false alerts below 1 per address a month, and 5 people agree to pay $36 |
-| **3. Farmer and Fleet** | Add checkout, exports and webhooks. Beta users get the first year at half price | 10 paying customers |
+| **1. Ask** (first) | Post the list of alerts and reports in the Autonomys Discord and forum, and ask which three matter most. Apply for a grant | 10 farmers or stakers want it, or a grant is approved |
+| **2. Free beta** | Build the indexer, email alerts for a stopped farm or disk, the free safety alerts, the dashboard with the luck check, and the page on who farms the network. Free for all, with no payment code | 15 addresses watched for 30 days, false alerts below 1 per address a month, and 5 people agree to pay $36 |
+| **3. Farmer and Fleet** | Add the remaining reports and alerts, webhooks and checkout. Beta users get the first year at half price | 10 paying customers |
 | **4. Team** | Add API keys and the white-label embed | Build only after a first customer asks |
 
 **Stop rule.** If phase 1 finds neither 10 users nor a grant, do not build the paid service. If phase 3 has fewer than 5 paying customers after six months, make the alerts free or close them, and refund the unused time.
